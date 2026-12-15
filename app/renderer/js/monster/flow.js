@@ -30,6 +30,22 @@ export function newMonsterProject() {
   return { id: uid(), version: 3, kind: "monster", template: "monster", topic: "creatures", name: "Monster Size", step: "topic",
     settings: { ratio: "16:9", lang: "uz", count: 30, subject: "", per: 6 }, items: [], look: { music: "file-4", musVol: 50, bg: "sky", chan: "", titleOn: true }, yt: null, export: { quality: "1080p" } };
 }
+// Comparison (Kampirish): haqiqiy narsalarni haqiqiy o'lchami bilan taqqoslash — Monster dvigatelida
+export const COMPARE_TOPICS = [
+  ["animals", "Odamdan baland hayvonlar", "real animals compared with an average adult human (1.75 m): from small pets to the tallest and longest animals (giraffe, elephant, whales…). Include exactly one item \"Human\" (name in the video language) with height 1.75"],
+  ["dinosaurs", "Dinozavrlar va odam", "real dinosaurs and prehistoric animals by their scientifically estimated height or length, plus one item \"Human\" 1.75 m for scale"],
+  ["sea", "Dengiz jonzotlari", "real sea creatures by their real body length (from small fish to the blue whale), plus one item \"Human\" 1.75 m for scale"],
+  ["buildings", "Eng baland binolar", "the world's real tallest buildings, towers and monuments with their real height in meters (kind building)"],
+  ["statues", "Mashhur haykallar", "famous real statues and monuments of the world with their real height in meters (kind building), plus one item \"Human\" 1.75 m"],
+  ["people", "Eng baland odamlar", "real heights: average child, average woman, average man, famous tallest athletes and basketball players, the tallest people in recorded history"]
+];
+export function newComparisonProject(topicId = "animals") {
+  const tp = COMPARE_TOPICS.find(x => x[0] === topicId) || COMPARE_TOPICS[0];
+  const p = newMonsterProject();
+  p.template = "comparison"; p.topic = tp[0]; p.mode = "compare"; p.name = tp[1]; p.settings.subject = tp[2]; p.settings.count = 20;
+  p.look.m9 = { flag: false, min: 0, hook: true };
+  return p;
+}
 // Videora Monster'dagi qo'shimcha sozlamalar (dvigateldagi MN9) — har bir loyihada o'zi saqlanadi
 const M9DEF = { big: 1.5, tf: 1.4, key: true, flag: true, min: 5, hook: true, htxt: "In this video…", ttxt: "" };
 const m9 = P => { const d = P.look.m9 || (P.look.m9 = {}); for (const k in M9DEF) if (d[k] === undefined) d[k] = M9DEF[k]; return d; };
@@ -39,7 +55,7 @@ function sync(P, imgs, pops = [], extra = {}) {
   MN.list = P.items.map((x, i) => ({ name: x.name, en: x.en || x.name, h: +x.h || 1, kind: x.kind || "creature", view: x.view || "front", shape: x.shape || "", ...(pops[i] ? { _pop: pops[i] } : {}) }));
   if (mw.MN10) mw.MN10.pop = +P.settings.pop || 0;
   MN.imgs = {}; P.items.forEach((x, i) => { if (imgs[i]) MN.imgs[i] = imgs[i]; });
-  MN.per = P.settings.per; MN.music = P.look.music; MN.musVol = P.look.musVol / 100; MN.chan = P.look.chan; MN.titleOn = P.look.titleOn; MN.title = P.name;
+  MN.per = P.settings.per; MN.music = P.look.music; MN.musVol = P.look.musVol / 100; MN.chan = P.look.chan; MN.titleOn = P.look.titleOn && P.settings.ratio !== "9:16"; MN.title = P.name;
   MN.lang = langName(P.settings.lang); MN.narr = !!P.look.narr; MN.fmt = "wide"; MN.pl = null; MN.mix = null; MN._sky = null;
   if (mw.MN9) Object.assign(mw.MN9, m9(P));
   MN.bgImg = extra.bg || null;
@@ -82,7 +98,7 @@ export function openMonster(view, P, ctx) {
   const loadImgs = () => Promise.all(P.items.map(x => x.image ? new Promise(ok => { const im = new Image(); im.onload = () => ok(keyCached(x.image, im) || im); im.onerror = () => ok(null); im.src = x.image; }) : null)).then(a => { imgs = a; });
   const save = debounce(async () => { const my = ++saving; renderSteps(); try { await turon.projects.save(P); } catch (e) { toast(errorText(e), true); } }, 500);
   view.innerHTML = `<div class="qflow"><header class="qtop"><div class="qtop-left"><button class="btn sm ghost" id="mBack" title="Bosh sahifaga qaytish">${icon("chevL")} ${t("Bosh sahifa")}</button>
-    <div class="crumb"><span class="crumb-topic">Monster Size</span><input class="crumb-name" id="mName" value="${esc(P.name)}"></div></div><nav class="steps" id="mSteps"></nav><div class="qtop-right"></div></header><div class="qbody" id="mBody"></div></div>`;
+    <div class="crumb"><span class="crumb-topic">${P.mode === "compare" ? "Comparison" : "Monster Size"}</span><input class="crumb-name" id="mName" value="${esc(P.name)}"></div></div><nav class="steps" id="mSteps"></nav><div class="qtop-right"></div></header><div class="qbody" id="mBody"></div></div>`;
   $("#mBack").onclick = async () => { await turon.projects.save(P); ctx.exit(); };
   $("#mName").oninput = e => { P.name = e.target.value || "Monster Size"; save(); };
   const can = st => st === "topic" || st === "list" || P.items.length > 0;
@@ -100,14 +116,15 @@ export function openMonster(view, P, ctx) {
   }
 
   function stTopic(body) {
+    const CMP = P.mode === "compare", TP = CMP ? COMPARE_TOPICS.map(x => [x[2], x[1]]) : TOPICS;
     body.innerHTML = `<div class="qpage"><div class="setup-grid"><section class="box stack">
-      <div class="field"><label>Mavzu</label><div class="chips wrap">${TOPICS.map(([v, l]) => `<button class="chip${P.settings.subject === v ? " on" : ""}" data-tp="${esc(v)}">${l}</button>`).join("")}</div>
-        <input class="input" id="tSub" value="${esc(TOPICS.some(x => x[0] === P.settings.subject) ? "" : P.settings.subject)}" placeholder="Yoki o'z mavzuingiz: masalan, Kelajakdagi itlar"></div>
+      <div class="field"><label>Mavzu</label><div class="chips wrap">${TP.map(([v, l]) => `<button class="chip${P.settings.subject === v ? " on" : ""}" data-tp="${esc(v)}">${l}</button>`).join("")}</div>
+        <input class="input" id="tSub" value="${esc(TP.some(x => x[0] === P.settings.subject) ? "" : P.settings.subject)}" placeholder="${CMP ? "Yoki o'z mavzuingiz: masalan, Dunyodagi eng baland daraxtlar" : "Yoki o'z mavzuingiz: masalan, Kelajakdagi itlar"}"></div>
       <div class="row"><div class="field"><label>Qahramonlar soni</label><div class="seg" id="tCnt">${[20, 30, 40, 60].map(n => `<button data-v="${n}" class="${P.settings.count === n ? "on" : ""}">${n}</button>`).join("")}</div></div>
         <div class="field grow"><label>${t("Video tili")}</label><select class="input" id="tLang">${LANGS.map(([v, l]) => `<option value="${v}" ${P.settings.lang === v ? "selected" : ""}>${l}</option>`).join("")}</select></div></div>
-      <div class="field"><label>Eng kichigi necha metrdan boshlansin</label><input class="input" type="number" id="tMin" min="0" max="500" step="0.5" value="${m9(P).min}" style="max-width:160px"><span class="faint" style="font-size:12px">0 qo'ysangiz — juda maydalaridan (15–65 sm) boshlanadi.</span></div>
-      <p class="faint" style="margin:0">Format: 16:9 (YouTube). Har bir video uchun AI yangi ro'yxat yozadi; ichida 2 ta haqiqiy bino (o'z balandligi bilan) bo'ladi.</p>
-    </section><aside class="setup-side"><div class="setup-cover" style="background-image:url('app://turon/assets/covers/monster-creatures.jpg')"></div></aside></div></div>${foot(null, "list")}`;
+      ${CMP ? "" : `<div class="field"><label>Eng kichigi necha metrdan boshlansin</label><input class="input" type="number" id="tMin" min="0" max="500" step="0.5" value="${m9(P).min}" style="max-width:160px"><span class="faint" style="font-size:12px">0 qo'ysangiz — juda maydalaridan (15–65 sm) boshlanadi.</span></div>`}
+      <p class="faint" style="margin:0">Format: ${P.settings.ratio === "9:16" ? "9:16 (Shorts)" : "16:9 (YouTube)"}. ${CMP ? "AI haqiqiy o'lchamlar bilan ro'yxat yozadi — keyingi qadamda tekshirib, tuzatishingiz mumkin." : "Har bir video uchun AI yangi ro'yxat yozadi; ichida 2 ta haqiqiy bino (o'z balandligi bilan) bo'ladi."}</p>
+    </section><aside class="setup-side"><div class="setup-cover" style="background-image:url('${CMP ? "app://turon/assets/ui/long-comparison.jpg" : "app://turon/assets/covers/monster-creatures.jpg"}')"></div></aside></div></div>${foot(null, "list")}`;
     body.onclick = e => {
       const c = e.target.closest("[data-tp]"); if (c) { P.settings.subject = c.dataset.tp; $$("[data-tp]").forEach(x => x.classList.toggle("on", x === c)); $("#tSub").value = ""; save(); }
       const n = e.target.closest("#tCnt button"); if (n) { P.settings.count = +n.dataset.v; $$("#tCnt button").forEach(x => x.classList.toggle("on", x === n)); save(); }
@@ -117,6 +134,16 @@ export function openMonster(view, P, ctx) {
   }
 
   function prompt() {
+    if (P.mode === "compare") return `You build the list for a YouTube "size comparison" video: dark silhouettes standing on a metric scale, shown one after another from the SMALLEST to the LARGEST.
+TOPIC: ${P.settings.subject || COMPARE_TOPICS[0][2]}
+Language for "name", "title" and the YouTube texts: ${langName(P.settings.lang)}. "name_en" and "shape" are always English.
+Return exactly ${P.settings.count} REAL items (no invented ones) ordered from the smallest to the largest height_m.
+- height_m is the REAL, commonly cited height (or body length for long animals) in meters. Never exaggerate; if unsure use the typical adult value. Every item unique.
+- kind: "building" for buildings, towers, statues and other structures, otherwise "creature".
+- view: "side" for four-legged, long or horizontal bodies, otherwise "front". shape: ONE short English sentence describing the body shape (no colors).
+- No brands, no fictional characters, no blood.
+- title: short video title. youtube: title (under 70 characters), description (2–3 short paragraphs and 5 hashtags), tags (15 tags).
+Return only JSON: {"title":"...","items":[{"name":"...","name_en":"...","height_m":1.2,"kind":"creature","view":"front","shape":"..."}],"youtube":{"title":"...","description":"...","tags":["..."]}}`;
     const n = P.settings.count, lang = langName(P.settings.lang), mn = +m9(P).min || 0;
     const r = mn > 0 ? [mn, Math.round(Math.max(mn * 12, Math.min(1500, mn * Math.pow(1.16, n))))] : n <= 20 ? [0.3, 300] : n <= 40 ? [0.1, 1000] : [0.05, 3000];
     const topic = P.settings.subject || "choose ONE fresh, surprising topic by mixing two of: " + TOPICS.slice(1).map(x => x[0]).sort(() => Math.random() - .5).slice(0, 3).join(" + ");
@@ -151,7 +178,8 @@ Return only JSON: {"title":"...","items":[{"name":"...","name_en":"...","height_
     let it = (j.items || []).map(x => ({ name: String(x.name || "").trim(), en: String(x.name_en || x.name || "").trim(), h: +x.height_m || 0, kind: /build/i.test(x.kind) ? "building" : "creature", view: /side/i.test(x.view) ? "side" : "front", shape: String(x.shape || "").trim() })).filter(x => x.name && x.h > 0);
     if (!it.length) throw new Error("Ro'yxat topilmadi");
     if (mw.MN9) mw.MN9.min = +m9(P).min || 0;
-    it = mw.mnFix(it, P.settings.count);
+    if (P.mode === "compare") { it.sort((a, b) => a.h - b.h); for (let i = 1; i < it.length; i++) if (it[i].h <= it[i - 1].h) it[i].h = +(it[i - 1].h + 0.01).toFixed(3); }
+    else it = mw.mnFix(it, P.settings.count);
     const old = P.items; P.items = it.map((x, i) => ({ ...x, image: old.find(o => o.en === x.en)?.image || null }));
     if (j.title) { P.name = j.title; $("#mName").value = j.title; }
     if (j.youtube) P.yt = j.youtube;
@@ -355,13 +383,14 @@ Return only JSON: {"title":"...","items":[{"name":"...","name_en":"...","height_
         <div class="row wrap" style="gap:6px;margin-top:6px"><button class="btn sm" id="rThNew">🎲 Boshqa variant</button><button class="btn sm gold" id="rCover">${icon("image")} Muqovani saqlash (PNG)</button></div></div></aside></div>${foot("images", "seo", "SEO'ga o'tish")}`;
     body.querySelectorAll("[data-go2]").forEach(b => { b.onclick = () => go(b.dataset.go2); });
     const cv = $("#cv"), g = cv.getContext("2d"); let surf = null;
-    const fit = () => { const r = $("#stageWrap").getBoundingClientRect(), sc = Math.min((r.width - 24) / 1920, (r.height - 20) / 1080), w = Math.floor(1920 * sc), h = Math.floor(1080 * sc); $("#stage").style.width = w + "px"; $("#stage").style.height = h + "px"; cv.width = w; cv.height = h; surf = mw.document.createElement("canvas"); surf.width = w; surf.height = h; draw(); };
+    const TALL = P.settings.ratio === "9:16", BW = TALL ? 1080 : 1920, BH = TALL ? 1920 : 1080;
+    const fit = () => { const r = $("#stageWrap").getBoundingClientRect(), sc = Math.min((r.width - 24) / BW, (r.height - 20) / BH), w = Math.floor(BW * sc), h = Math.floor(BH * sc); $("#stage").style.width = w + "px"; $("#stage").style.height = h + "px"; cv.width = w; cv.height = h; surf = mw.document.createElement("canvas"); surf.width = w; surf.height = TALL ? Math.round(w * 9 / 16) : h; draw(); };
     function vidLive(tt) {
       const a = mw.mnPopActive ? mw.mnPopActive(tt) : [], on = a.map(z => z.v);
       mw.MN.list.forEach(x => { if (x._pop?.vid && !on.includes(x._pop.el) && !x._pop.el.paused) try { x._pop.el.pause(); } catch {} });
       a.forEach(z => { const want = z.s % Math.max(.1, z.d - .05); if (!playing) { if (Math.abs(z.v.currentTime - want) > .05) z.v.currentTime = want; return; } if (Math.abs(z.v.currentTime - want) > .35) z.v.currentTime = want; if (z.v.paused) z.v.play().catch(() => {}); });
     }
-    function draw() { if (!surf) return; vidLive(tNow); mw.mnFrame(surf.getContext("2d"), tNow, surf.width, surf.height); g.drawImage(surf, 0, 0); $("#tNow").textContent = fmt(tNow); $("#tAll").textContent = fmt(plan.T, false); $("#pSeek").value = Math.round(tNow / plan.T * 1000); }
+    function draw() { if (!surf) return; vidLive(tNow); if (TALL) paintTall(g, tNow, cv.width, cv.height, surf); else { mw.mnFrame(surf.getContext("2d"), tNow, surf.width, surf.height); g.drawImage(surf, 0, 0); } $("#tNow").textContent = fmt(tNow); $("#tAll").textContent = fmt(plan.T, false); $("#pSeek").value = Math.round(tNow / plan.T * 1000); }
     const changed = () => { sync(P, imgs, pops, ex()); plan = mw.mnPlan(); mixBuf = null; save(); draw(); };
     // Ovozli izoh: har bir qahramon uchun «Nomi. 12 metr.» — dasturning Gemini ovozi bilan (Sozlamalardagi kalit),
     // tayyor ovozlar loyihada saqlanadi va faqat matn o'zgarganda qayta yoziladi.
@@ -439,7 +468,29 @@ Return only JSON: {"title":"...","items":[{"name":"...","name_en":"...","height_
     };
     // eksportda: kit canvas (quiz dvigateli hujjati) o'rniga monster dvigatelida chizib, ko'chirish
     let big = null;
-    function drawTo(c, tt) { if (!big || big.width !== c.width) { big = mw.document.createElement("canvas"); big.width = c.width; big.height = c.height; } mw.mnFrame(big.getContext("2d"), tt, big.width, big.height); const x = c.getContext("2d"); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(big, 0, 0); }
+    function drawTo(c, tt) {
+      const bh = TALL ? Math.round(c.width * 9 / 16) : c.height;
+      if (!big || big.width !== c.width || big.height !== bh) { big = mw.document.createElement("canvas"); big.width = c.width; big.height = bh; }
+      if (TALL) return paintTall(c.getContext("2d"), tt, c.width, c.height, big);
+      mw.mnFrame(big.getContext("2d"), tt, big.width, big.height); const x = c.getContext("2d"); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(big, 0, 0);
+    }
+    // 9:16 (Shorts): dvigatel sahnasi 16:9 da chiziladi va vertikal kadr o'rtasiga qo'yiladi; tepa — osmon va sarlavha, past — yer davomi
+    function paintTall(x, tt, W, H, tmp) {
+      const h = tmp.height, y = Math.round(H * 0.34);
+      mw.mnFrame(tmp.getContext("2d"), tt, W, h);
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.drawImage(tmp, 0, 0, W, 2, 0, 0, W, y + 1);
+      x.drawImage(tmp, 0, y);
+      x.drawImage(tmp, 0, h - 2, W, 2, 0, y + h - 1, W, H - y - h + 1);
+      const title = (P.name || "").trim(); if (!title || !L.titleOn) return;
+      const fs = Math.round(W * 0.085); x.font = `900 ${fs}px "Segoe UI", system-ui, sans-serif`; x.textAlign = "center"; x.textBaseline = "middle";
+      const words = title.toUpperCase().split(/\s+/), lines = []; let cur = "";
+      for (const w of words) { const t2 = cur ? cur + " " + w : w; if (x.measureText(t2).width > W * 0.88 && cur) { lines.push(cur); cur = w; } else cur = t2; }
+      if (cur) lines.push(cur);
+      const ls = lines.slice(0, 3), cy = y * 0.5 - (ls.length - 1) * fs * 0.55;
+      x.lineJoin = "round"; x.lineWidth = fs * 0.16; x.strokeStyle = "rgba(0,0,0,.85)"; x.fillStyle = "#fff";
+      ls.forEach((l, i) => { x.strokeText(l, W / 2, cy + i * fs * 1.1); x.fillText(l, W / 2, cy + i * fs * 1.1); });
+    }
     body.oninput = e => {
       const tg = e.target;
       if (tg.id === "pSeek") { if (playing) pause(); tNow = +tg.value / 1000 * plan.T; draw(); }

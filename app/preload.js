@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld("turon", {
   version: () => call("app:version"),
   update: () => call("app:update"),
   settings: { get: () => call("settings:get"), set: patch => call("settings:set", patch) },
+  yt: { get: (endpoint, params) => call("yt:get", endpoint, params) },
   keys: {
     list: () => call("keys:list"), add: (provider, key) => call("keys:add", provider, key),
     remove: id => call("keys:remove", id), test: id => call("keys:test", id)

@@ -4,9 +4,12 @@ import { TEMPLATES, TOPICS, cover, topicOf, DEFAULT_MODELS, PROVIDERS, UI_LANGS,
 import { t, setUiLang } from "./i18n.js";
 import { newQuizProject, openQuiz } from "./quiz/flow.js";
 import { newStoryProject, newReadyProject, newCustomProject, openStory } from "./story/flow.js";
-import { newMonsterProject, openMonster } from "./monster/flow.js";
+import { newMonsterProject, newComparisonProject, openMonster } from "./monster/flow.js";
 import { newMontajProject, openMontaj } from "./montaj/flow.js";
+import { newClipProject, openClip } from "./clip/flow.js";
+import { newTilesProject, openTiles } from "./tiles/flow.js";
 import { loadKit } from "./quiz/oldkit.js";
+import { analyticsPage, uploadPage, lessonsPage } from "./youtube.js";
 
 const view = $("#view");
 export const app = { settings: {}, route: "home", cleanup: null };
@@ -66,18 +69,18 @@ const FORMATS = {
   long: { title: "Long videolar", ratio: "16:9", size: "16:9 · 1920 × 1080", ic: "monitor", items: [
     { id: "quiz", name: "Quiz", img: "long-quiz", go: ["topics", "quiz"] },
     { id: "stickman", name: "Stickman", img: "long-stickman", go: ["topics", "stickman"] },
-    { id: "comparison", name: "Comparison", img: "long-comparison", soon: true },
+    { id: "comparison", name: "Comparison", img: "long-comparison", go: ["topics", "comparison"] },
     { id: "monster", name: "Monster", img: "long-monster", go: ["topic", "monster", "creatures"], wide: true },
     { id: "stories", name: "Hikoyalar", img: "long-stories", go: ["topics", "stories"], wide: true }
   ], feat: { name: "Bayroqni top", img: "long-quiz", tpl: "quiz", topic: "flag" } },
   shorts: { title: "Shorts videolar", ratio: "9:16", size: "9:16 · 1080 × 1920", ic: "phone", items: [
     { id: "quiz", name: "Quiz", img: "sh-quiz", go: ["topics", "quiz"] },
     { id: "stickman", name: "Stickman", img: "sh-stickman", go: ["topics", "stickman"] },
-    { id: "comparison", name: "Comparison", img: "sh-comparison", soon: true },
+    { id: "comparison", name: "Comparison", img: "sh-comparison", go: ["topics", "comparison"] },
     { id: "monster", name: "Monster", img: "sh-monster", go: ["topic", "monster", "creatures"] },
     { id: "football", name: "Futbol", img: "sh-football", go: ["topic", "quiz", "football"], wide: true },
-    { id: "tiles", name: "Tiles Hop", img: "sh-tiles", soon: true, beta: true, wide: true },
-    { id: "clip", name: "Shorts qirqish", img: "sh-clip", soon: true, wide: true }
+    { id: "tiles", name: "Tiles Hop", img: "sh-tiles", go: ["new", "tiles"], beta: true, wide: true },
+    { id: "clip", name: "Shorts qirqish", img: "sh-clip", go: ["new", "clip"], wide: true }
   ], feat: { name: "Futbol", img: "sh-football", tpl: "quiz", topic: "football" } }
 };
 function favs() { return new Set(app.settings.favFormats || []); }
@@ -85,7 +88,7 @@ function formatPage(kind = "long") {
   const F = FORMATS[kind] || FORMATS.long, fv = favs();
   app.fmt = F.ratio; app.fmtKind = kind;
   const card = x => `<div class="nf-card${x.wide ? " wide" : ""}" data-nf="${x.id}">
-      <button class="nf-art" data-open="${x.id}"><img src="${UI(x.img)}" alt="">${x.soon ? `<span class="soon">${x.beta ? "Sinov" : t("Tez orada")}</span>` : ""}</button>
+      <button class="nf-art" data-open="${x.id}"><img src="${UI(x.img)}" alt="">${x.soon || x.beta ? `<span class="soon">${x.soon ? t("Tez orada") : "Sinov"}</span>` : ""}</button>
       <button class="nf-star${fv.has(kind + ":" + x.id) ? " on" : ""}" data-star="${x.id}" title="Sevimli">${icon("star")}</button>
       <div class="nf-foot"><b>${esc(x.name)}</b><button class="nf-demo" data-demo="${x.id}">${icon("play")} Namuna</button></div></div>`;
   view.innerHTML = `<div class="page pro ${kind}">
@@ -96,39 +99,39 @@ function formatPage(kind = "long") {
   const open = id => {
     const x = F.items.find(i => i.id === id); if (!x) return;
     if (x.soon) return toast("Bu yo'nalish keyingi bosqichda qo'shiladi.");
-    if (x.go[0] === "topics") navigate("topics", x.go[1]); else startTopic(x.go[1], x.go[2]);
+    if (x.go[0] === "topics") navigate("topics", x.go[1]);
+    else if (x.go[0] === "new") newProject(x.go[1]);
+    else startTopic(x.go[1], x.go[2]);
   };
   view.onclick = async e => {
     const st = e.target.closest("[data-star]"), dm = e.target.closest("[data-demo]"), op = e.target.closest("[data-open]"), ft = e.target.closest("[data-feat]");
     if (st) { const k = kind + ":" + st.dataset.star, s = favs(); s.has(k) ? s.delete(k) : s.add(k); st.classList.toggle("on", s.has(k)); try { app.settings = await turon.settings.set({ favFormats: [...s] }); } catch {} return; }
-    if (dm) { const x = F.items.find(i => i.id === dm.dataset.demo); return demoBox(x, () => open(x.id)); }
+    if (dm) { const x = F.items.find(i => i.id === dm.dataset.demo); return demoBox(x, kind, () => open(x.id)); }
     if (op) return open(op.dataset.open);
     if (ft) return startTopic(F.feat.tpl, F.feat.topic);
   };
   app.cleanup = () => { view.onclick = null; };
 }
-function demoBox(x, go) {
-  const m = $("#modal"), c = $("#modalCard");
-  c.innerHTML = `<div class="demo-box"><img src="${UI(x.img)}" alt=""><div class="row"><b>${esc(x.name)}</b><span style="flex:1"></span><button class="btn ghost" id="dmX">${t("Yopish")}</button>${x.soon ? "" : `<button class="btn gold" id="dmGo">${icon("plus")} Loyiha yaratish</button>`}</div></div>`;
+async function newProject(kind) {
+  try {
+    const p = kind === "clip" ? newClipProject() : kind === "tiles" ? newTilesProject() : null; if (!p) return;
+    p.settings.lang = app.settings.lastLang || "uz";
+    await turon.projects.save(p); openProject(p.id, p);
+  } catch (e) { toast(errorText(e), true); }
+}
+function demoBox(x, kind, go) {
+  const m = $("#modal"), c = $("#modalCard"), tall = kind === "shorts";
+  c.innerHTML = `<div class="demo-box${tall ? " tall" : ""}"><video src="app://turon/assets/ui/demo/demo-${kind}-${x.id}.mp4" poster="${UI(x.img)}" autoplay loop playsinline controls ${x.id === "tiles" ? "" : "muted"}></video>
+    <div class="row"><b>${esc(x.name)}</b><span style="flex:1"></span><button class="btn ghost" id="dmX">${t("Yopish")}</button><button class="btn gold" id="dmGo">${icon("plus")} Loyiha yaratish</button></div></div>`;
   m.hidden = false;
-  const close = () => { m.hidden = true; c.innerHTML = ""; };
+  const close = () => { const v = c.querySelector("video"); if (v) { v.pause(); v.removeAttribute("src"); v.load(); } m.hidden = true; c.innerHTML = ""; };
   $("#dmX").onclick = close; m.onclick = e => { if (e.target === m) close(); };
-  if ($("#dmGo")) $("#dmGo").onclick = () => { close(); go(); };
+  $("#dmGo").onclick = () => { close(); go(); };
 }
 
 /* YouTube markazi (Tahlil) */
-function analytics(tab) {
-  view.innerHTML = `<div class="page pro">
-    <div class="pro-head"><span class="pro-badge red">${icon("play")}</span><h1>YouTube markazi</h1></div>
-    <div class="yt-row big">
-      <button class="yt-card c1${tab !== "upload" ? " on" : ""}" data-tab="an"><img src="${UI("yt-analytics")}" alt=""><b>Kanal tahlili</b>${icon("chevR")}</button>
-      <button class="yt-card c2${tab === "upload" ? " on" : ""}" data-tab="upload"><img src="${UI("yt-upload")}" alt=""><b>Video joylash</b>${icon("chevR")}</button>
-      <button class="yt-card c3" data-go="tutorials"><img src="${UI("yt-lessons")}" alt=""><b>Darsliklar</b>${icon("chevR")}</button>
-    </div>
-    <div class="empty-state box"><h3>${tab === "upload" ? "Video joylash" : "Kanal tahlili"} — ${t("Tez orada")}</h3></div>
-  </div>`;
-  view.querySelectorAll("[data-tab]").forEach(b => { b.onclick = () => analytics(b.dataset.tab); });
-}
+const ytCtx = { get settings() { return app.settings; }, saveSettings: async patch => { app.settings = await turon.settings.set(patch); return app.settings; } };
+function analytics(tab) { (tab === "upload" ? uploadPage : analyticsPage)(view, ytCtx); }
 function tplCard(x) {
   return `<button class="tpl" data-tpl="${x.id}" style="background-image:url('${cover(x.cover)}')">
     ${x.ready ? "" : `<span class="soon">${t("Tez orada")}</span>`}
@@ -202,7 +205,7 @@ function tplEdit(id) {
 }
 function topics(tplId = "quiz") {
   const stories = tplId === "stories";
-  const tpl = stories ? { id: "stories", name: "Hikoyalar", ready: true } : TEMPLATES.find(x => x.id === tplId) || TEMPLATES[0];
+  const tpl = stories ? { id: "stories", name: "Hikoyalar", ready: true } : tplId === "comparison" ? { id: "comparison", name: "Comparison", ready: true } : TEMPLATES.find(x => x.id === tplId) || TEMPLATES[0];
   const list = stories ? ["uzbek", "anim"].flatMap(k => TOPICS[k].map(x => ({ ...x, tpl: k }))) : TOPICS[tpl.id].map(x => ({ ...x, tpl: tpl.id }));
   const fk = app.fmt ? app.fmtKind : null;
   view.innerHTML = `<div class="page pro${fk ? " " + fk : ""}">
@@ -214,7 +217,7 @@ function topics(tplId = "quiz") {
 async function startTopic(tplId, topicId) {
   if (topicOf(tplId, topicId)?.soon) { toast("Bu yo'nalish keyingi bosqichda qo'shiladi."); return; }
   try {
-    const p = tplId === "quiz" ? newQuizProject(topicId) : tplId === "monster" ? newMonsterProject() : await newStoryProject(tplId, topicId);
+    const p = tplId === "quiz" ? newQuizProject(topicId) : tplId === "monster" ? newMonsterProject() : tplId === "comparison" ? newComparisonProject(topicId) : await newStoryProject(tplId, topicId);
     p.settings.lang = app.settings.lastLang || "uz";
     if (app.fmt && p.settings) p.settings.ratio = app.fmt;
     await turon.projects.save(p);
@@ -231,12 +234,12 @@ async function renderProjectCards(box, limit) {
     box.outerHTML = `<div class="empty-state box"><h3>${t("Hali loyiha yo'q")}</h3><p>${t("Shablonni tanlab birinchi videongizni yarating.")}</p><button class="btn gold" data-go="create">${icon("plus")} ${t("Yaratish")}</button></div>`;
     return;
   }
-  const STEP = { audio: "Audio", setup: t("Sozlash"), questions: t("Savollar"), voice: t("Ovoz"), studio: t("Studio"), topic: "Mavzu", script: "Ssenariy", frames: "Kadrlar", montage: "Montaj", seo: "SEO", list: "Ro'yxat", images: "Rasmlar", render: "Ko'rish" };
+  const STEP = { edit: "Tahrir", audio: "Audio", setup: t("Sozlash"), questions: t("Savollar"), voice: t("Ovoz"), studio: t("Studio"), topic: "Mavzu", script: "Ssenariy", frames: "Kadrlar", montage: "Montaj", seo: "SEO", list: "Ro'yxat", images: "Rasmlar", render: "Ko'rish" };
   const sel = box._sel;
   box.innerHTML = list.map(p => {
     const x = topicOf(p.template, p.topic);
     return `<div class="proj${sel ? " selecting" : ""}${sel?.has(p.id) ? " picked" : ""}" data-pid="${p.id}">${sel ? `<span class="proj-check">${sel.has(p.id) ? icon("check") : ""}</span>` : ""}<button class="proj-cover" data-open="${p.id}" style="background-image:url('${p.cover || cover(x?.cover || "template-quiz")}')"></button>
-      <div class="proj-body"><div><b>${esc(p.name)}</b><small>${esc(x?.name || (p.template === "ready" ? "Tayyor loyiha" : p.template === "custom" ? "Mening shablonim" : p.template === "montaj" ? "Tayyor montaj" : ""))} · ${STEP[p.step] || ""} · ${ago(p.updated)}</small></div>
+      <div class="proj-body"><div><b>${esc(p.name)}</b><small>${esc(x?.name || (p.template === "ready" ? "Tayyor loyiha" : p.template === "custom" ? "Mening shablonim" : p.template === "montaj" ? "Tayyor montaj" : p.template === "clip" ? "Shorts qirqish" : p.template === "tiles" ? "Tiles Hop" : p.template === "comparison" ? "Comparison" : ""))} · ${STEP[p.step] || ""} · ${ago(p.updated)}</small></div>
       <button class="icon-btn sm" data-del="${p.id}" title="${t("O'chirish")}">${icon("trash")}</button></div></div>`;
   }).join("");
   box.onclick = async e => {
@@ -276,15 +279,12 @@ async function openProject(id, preloaded) {
   try {
     const p = preloaded || await turon.projects.load(id);
     document.body.classList.add("studio-mode");
-    app.cleanup = (p.kind === "story" ? openStory : p.kind === "monster" ? openMonster : p.kind === "montaj" ? openMontaj : openQuiz)(view, p, { settings: () => app.settings, saveSettings: async patch => { app.settings = await turon.settings.set(patch); }, exit: () => navigate("home") });
+    app.cleanup = (p.kind === "story" ? openStory : p.kind === "monster" ? openMonster : p.kind === "montaj" ? openMontaj : p.kind === "clip" ? openClip : p.kind === "tiles" ? openTiles : openQuiz)(view, p, { settings: () => app.settings, saveSettings: async patch => { app.settings = await turon.settings.set(patch); }, exit: () => navigate("home") });
   } catch (e) { toast(errorText(e), true); navigate("projects"); }
 }
 
 /* ---------------- Darsliklar ---------------- */
-function tutorials() {
-  view.innerHTML = `<div class="page"><div class="page-head"><div><h1>${t("Darsliklar")}</h1></div></div>
-    <div class="empty-state box"><h3>Darsliklar tez orada qo'shiladi</h3><p>Videolar havolasi berilgach shu yerda va har bir shablon ichida chiqadi.</p></div></div>`;
-}
+function tutorials() { lessonsPage(view, ytCtx); }
 
 function renderFollow() {
   const s = app.settings.social || {};

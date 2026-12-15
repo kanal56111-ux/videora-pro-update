@@ -42,6 +42,14 @@ export const TOPICS = {
     { id: "careers", name: "Kasblar va hayot", cover: "stickman-careers", hero: "hero-stickman-careers" },
     { id: "horror", name: "Horror", cover: "stickman-horror", hero: "hero-stickman-horror" }
   ],
+  comparison: [
+    { id: "animals", name: "Odamdan baland hayvonlar", cover: "comparison-animals" },
+    { id: "dinosaurs", name: "Dinozavrlar va odam", cover: "comparison-dinosaurs" },
+    { id: "sea", name: "Dengiz jonzotlari", cover: "comparison-sea" },
+    { id: "buildings", name: "Eng baland binolar", cover: "comparison-buildings" },
+    { id: "statues", name: "Mashhur haykallar", cover: "comparison-statues" },
+    { id: "people", name: "Eng baland odamlar", cover: "comparison-people" }
+  ],
   uzbek: [
     { id: "history", name: "Tarix", cover: "uzbek-history", hero: "hero-uzbek-history" },
     { id: "agarda", name: "Agarda sen", cover: "uzbek-agarda-sen", hero: "hero-uzbek-agarda-sen" }
@@ -74,7 +82,8 @@ export const PROVIDERS = [
   ["anthropic", "Anthropic Claude", "Savollar yozish", "https://console.anthropic.com/settings/keys"],
   ["elevenlabs", "ElevenLabs", "Diktor ovozi (o'zbekcha ham)", "https://elevenlabs.io/app/settings/api-keys"],
   ["pixabay", "Pixabay", "Bepul stok rasmlar", "https://pixabay.com/api/docs/"],
-  ["pexels", "Pexels", "Bepul stok rasmlar", "https://www.pexels.com/api/"]
+  ["pexels", "Pexels", "Bepul stok rasmlar", "https://www.pexels.com/api/"],
+  ["youtube", "YouTube Data API", "Kanal tahlili va darsliklar", "https://console.cloud.google.com/apis/library/youtube.googleapis.com"]
 ];
 
 // FlowCraft'dagi Gemini ovozlari (namuna fayllari assets/voices/ ichida)

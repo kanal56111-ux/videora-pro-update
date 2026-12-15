@@ -73,7 +73,7 @@ function pickFiles(accept, multiple) {
     document.body.appendChild(i); i.click();
   });
 }
-const ACCEPT = { image: "image/*", audio: "audio/*", visual: "image/*,video/*" };
+const ACCEPT = { image: "image/*", audio: "audio/*", visual: "image/*,video/*", video: "video/*" };
 
 /* ---------------- sozlamalar va kalitlar ---------------- */
 const settings = () => lsGet("tg-settings", {});
@@ -83,7 +83,8 @@ const PROVIDERS = {
   anthropic: { name: "Claude", test: k => ["https://api.anthropic.com/v1/models?limit=1", { headers: { "x-api-key": k, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" } }] },
   elevenlabs: { name: "ElevenLabs", test: k => ["https://api.elevenlabs.io/v1/user", { headers: { "xi-api-key": k } }] },
   pixabay: { name: "Pixabay", test: k => ["https://pixabay.com/api/?per_page=3&q=car&key=" + encodeURIComponent(k), {}] },
-  pexels: { name: "Pexels", test: k => ["https://api.pexels.com/v1/search?per_page=1&query=car", { headers: { Authorization: k } }] }
+  pexels: { name: "Pexels", test: k => ["https://api.pexels.com/v1/search?per_page=1&query=car", { headers: { Authorization: k } }] },
+  youtube: { name: "YouTube", test: k => ["https://www.googleapis.com/youtube/v3/videoCategories?part=snippet&regionCode=US&key=" + encodeURIComponent(k), {}] }
 };
 const allKeys = () => lsGet("tg-keys", []);
 const mask = k => k.length > 10 ? k.slice(0, 4) + "…" + k.slice(-4) : "••••";
@@ -250,6 +251,14 @@ window.turon = {
   version: async () => VERSION,
   update: () => checkUpdate(true),
   settings: { get: async () => settings(), set: async patch => { const next = { ...settings(), ...patch }; lsSet("tg-settings", next); return next; } },
+  yt: {
+    get: async (endpoint, params = {}) => {
+      if (!["channels", "search", "videos", "playlistItems"].includes(endpoint)) throw new Error("Noto'g'ri so'rov.");
+      const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== ""));
+      const r = await withKeys("youtube", key => xfetch(`https://www.googleapis.com/youtube/v3/${endpoint}?${q}&key=${encodeURIComponent(key)}`, { signal: AbortSignal.timeout(20000) }));
+      return r.json();
+    }
+  },
   keys: {
     list: async () => allKeys().map(publicKey),
     add: async (provider, key) => {

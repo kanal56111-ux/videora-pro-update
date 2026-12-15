@@ -187,8 +187,17 @@ const PROVIDERS = {
   anthropic: { name: "Claude", test: k => ["https://api.anthropic.com/v1/models?limit=1", { headers: { "x-api-key": k, "anthropic-version": "2023-06-01" } }] },
   elevenlabs: { name: "ElevenLabs", test: k => ["https://api.elevenlabs.io/v1/user", { headers: { "xi-api-key": k } }] },
   pixabay: { name: "Pixabay", test: k => ["https://pixabay.com/api/?per_page=3&q=car&key=" + encodeURIComponent(k), {}] },
-  pexels: { name: "Pexels", test: k => ["https://api.pexels.com/v1/search?per_page=1&query=car", { headers: { Authorization: k } }] }
+  pexels: { name: "Pexels", test: k => ["https://api.pexels.com/v1/search?per_page=1&query=car", { headers: { Authorization: k } }] },
+  youtube: { name: "YouTube", test: k => ["https://www.googleapis.com/youtube/v3/videoCategories?part=snippet&regionCode=US&key=" + encodeURIComponent(k), {}] }
 };
+// YouTube Data API (faqat o'qish): kanal, video ro'yxati, statistika
+const YT_PATHS = new Set(["channels", "search", "videos", "playlistItems"]);
+ipcMain.handle("yt:get", async (e, endpoint, params = {}) => {
+  if (!YT_PATHS.has(endpoint)) throw new Error("Noto'g'ri so'rov.");
+  const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== ""));
+  const r = await withKeys("youtube", key => net.fetch(`https://www.googleapis.com/youtube/v3/${endpoint}?${q}&key=${encodeURIComponent(key)}`, { signal: AbortSignal.timeout(20000) }));
+  return r.json();
+});
 ipcMain.handle("keys:test", async (e, id) => {
   const list = await allKeys(), k = list.find(x => x.id === id);
   if (!k) throw new Error("Kalit topilmadi.");
@@ -838,7 +847,8 @@ ipcMain.handle("projects:delete", async (e, id) => {
 const KINDS = {
   image: { name: "Rasmlar", extensions: ["png", "jpg", "jpeg", "webp", "gif"] },
   audio: { name: "Audio", extensions: ["mp3", "wav", "m4a", "ogg", "aac", "flac"] },
-  visual: { name: "Rasm va video", extensions: ["png", "jpg", "jpeg", "webp", "mp4", "webm", "mov", "m4v"] }
+  visual: { name: "Rasm va video", extensions: ["png", "jpg", "jpeg", "webp", "mp4", "webm", "mov", "m4v"] },
+  video: { name: "Video", extensions: ["mp4", "webm", "mov", "m4v", "mkv"] }
 };
 ipcMain.handle("media:import", async (e, projectId, kind, multiple) => {
   const win = BrowserWindow.fromWebContents(e.sender);
