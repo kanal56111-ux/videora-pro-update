@@ -106,7 +106,7 @@ function setupAutoUpdate() {
       const w = BrowserWindow.getAllWindows()[0];
       const r = await dialog.showMessageBox(w, { type: "info", title: "Videora Pro", buttons: ["Yuklab olish", "Keyinroq"], defaultId: 0, cancelId: 1,
         message: "Videora Pro " + (info?.version || "") + " chiqdi.", detail: "Yangi .dmg faylni oching va Videora Pro'ni Applications papkasiga qayta torting (eskisining ustiga). Loyihalaringiz saqlanib qoladi." });
-      if (r.response === 0) shell.openExternal("https://github.com/kanal56111-ux/turon-gold-update/releases/latest");
+      if (r.response === 0) shell.openExternal("https://github.com/kanal56111-ux/videora-pro-update/releases/latest");
     });
     const check = () => au.checkForUpdates().catch(() => {});
     setTimeout(check, 6000); setInterval(check, 6 * 3600 * 1000);
@@ -149,7 +149,7 @@ ipcMain.handle("settings:set", async (e, patch) => {
   return next;
 });
 ipcMain.handle("app:version", () => app.getVersion());
-// Yangilanish: o'rnatilgan dasturda electron-updater ("turon-gold-update" relizlari) orqali ishlaydi
+// Yangilanish: o'rnatilgan dasturda electron-updater ("videora-pro-update" relizlari) orqali ishlaydi
 ipcMain.handle("app:update", async () => {
   if (!app.isPackaged) return "Sizda ishlab chiqish versiyasi " + app.getVersion() + ". Avtomatik yangilanish o'rnatilgan dasturda ishlaydi.";
   try {

@@ -1,6 +1,6 @@
 # Videora Pro — bitta koddan 4 ta versiya: Windows (.exe), Mac (.dmg), Android (.apk), iPhone (.ipa)
 # «v2» shoxchasiga push bo'lganda yig'iladi. assets/ papkasi bor bo'lsa va UPDATE_TOKEN berilgan bo'lsa,
-# tayyor fayllar ochiq «turon-gold-update» relizlariga chiqadi — o'rnatilgan dasturlar shu yerdan yangilanadi.
+# tayyor fayllar ochiq «videora-pro-update» relizlariga chiqadi — o'rnatilgan dasturlar shu yerdan yangilanadi.
 name: Videora Pro — yig'ish
 on:
   push:
@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
 
 env:
-  UPDATE_REPO: kanal56111-ux/turon-gold-update
+  UPDATE_REPO: kanal56111-ux/videora-pro-update
 
-# Kod endi o'sha «turon-gold-update» omborining o'zida: relizlar uchun omborning o'z tokeni yetadi.
+# Kod endi o'sha «videora-pro-update» omborining o'zida: relizlar uchun omborning o'z tokeni yetadi.
 permissions:
   contents: write
 
@@ -200,8 +200,8 @@ jobs:
           [ -z "$GH_TOKEN" ] && exit 0
           gh release upload v${{ needs.version.outputs.ver }} -R $UPDATE_REPO --clobber VideoraPro-iPhone-*.ipa
 
-  # iPhone (va istalgan brauzer) uchun veb-ilova: ochiq «turon-gold-update» omborining GitHub Pages sahifasiga joylanadi.
-  # Manzil: https://kanal56111-ux.github.io/turon-gold-update/ — Safari'da ochib «Bosh ekranga qo'shish».
+  # iPhone (va istalgan brauzer) uchun veb-ilova: ochiq «videora-pro-update» omborining GitHub Pages sahifasiga joylanadi.
+  # Manzil: https://kanal56111-ux.github.io/videora-pro-update/ — Safari'da ochib «Bosh ekranga qo'shish».
   web:
     needs: version
     if: needs.version.outputs.assets == 'yes'
@@ -212,7 +212,7 @@ jobs:
         with: { node-version: 20 }
       - name: Veb-ilovani yig'ish
         run: |
-          node mobile/build-web.cjs ${{ needs.version.outputs.ver }} /turon-gold-update/
+          node mobile/build-web.cjs ${{ needs.version.outputs.ver }} /videora-pro-update/
           command -v convert >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick)
           for s in 192 512; do convert app/build/icon.png -resize ${s}x${s} mobile/web-out/icon-$s.png; done
           convert app/build/icon.png -resize 180x180 -background "#131021" -flatten mobile/web-out/apple-touch-icon.png

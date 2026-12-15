@@ -13,7 +13,7 @@ const Gallery = Cap?.getPlatform?.() === "android" ? plugin("GallerySaver") : nu
 const Installer = Cap?.getPlatform?.() === "android" ? plugin("ApkInstaller") : null; // mobile/native/android-src/ApkInstaller.java
 const DIR = "DATA";
 const VERSION = window.TURON_VERSION || "2.0.0";
-const UPDATE_REPO = "kanal56111-ux/turon-gold-update";
+const UPDATE_REPO = "kanal56111-ux/videora-pro-update";
 
 /* ---------------- yordamchilar ---------------- */
 const enc = new TextEncoder();

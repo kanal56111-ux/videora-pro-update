@@ -1,5 +1,5 @@
 // iPhone (va istalgan brauzer) uchun veb-ilova: Safari'da ochiladi va «Bosh ekranga qo'shish» bilan oddiy ilovadek ishlaydi.
-//   node mobile/build-web.cjs <version> <base>     masalan: node mobile/build-web.cjs 2.0.13 /turon-gold-update/
+//   node mobile/build-web.cjs <version> <base>     masalan: node mobile/build-web.cjs 2.0.13 /videora-pro-update/
 // Natija: mobile/web-out/ (GitHub Pages'ga shu papka joylanadi)
 const fs = require("fs"), path = require("path");
 const { mobileIndex } = require("./build-www.cjs");

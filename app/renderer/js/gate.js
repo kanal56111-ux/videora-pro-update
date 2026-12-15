@@ -1,15 +1,15 @@
 // Ro'yxatdan o'tish va kalit — tasdiqlangan Turon Gold prototipidagi oyna (dizayn va tartib o'sha).
-// Kalit tizimi: Qurilma ID ("TG" + 14 belgi) → foydalanuvchi ID'ni Turon botga (@Turongold_bot) yuboradi → bot (yoki admin «Turon Gold kalit beruvchi»)
-// dasturida "TURONGOLD1:<ID>" ni P-256 (ECDSA, SHA-256) bilan imzolaydi → kalit "TGK-…". Dastur faqat OCHIQ kalit bilan
+// Kalit tizimi (Videora Pro, Turon Gold kalitlari bilan ARALASHMAYDI): Qurilma ID ("VP" + 14 belgi) → foydalanuvchi ID'ni adminga yuboradi →
+// admin «Videora Pro kalit beruvchi» dasturida "VIDEORAPRO1:<ID>" ni P-256 (ECDSA, SHA-256) bilan imzolaydi → kalit "VPK-…". Dastur faqat OCHIQ kalit bilan
 // tekshiradi; maxfiy imzo kaliti faqat adminlar dasturida (parol bilan qulflangan). Kalitsiz dastur ochilmaydi.
-const BOT = "Turongold_bot";   // kalit beruvchi Telegram bot
-const LICENSE = { pub: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE0sSV9n1k6BP4Mb977wYLaZ6ExyW3a2IVlfv7mNeNvTLmbk1kNE9uGxwxc9OT+nuDnuFZmPXJUM0Pm4UWjGwxdQ==", prefix: "TGK-", message: "TURONGOLD1:" };
-const KEY = "turon-gold-gate";
+const ADMIN = "videora_admin";   // kalit beradigan admin (Telegram)
+const LICENSE = { pub: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAELMiN0ppC63Ah66y+6vT2YP+fBzluuO0+ebfCwIgt4Xwop8LGHza+xb/+P88Z0M/xYFWE+7B4FBXkNDHFtcevgw==", prefix: "VPK-", message: "VIDEORAPRO1:" };
+const KEY = "videora-pro-gate";
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 const store = patch => { const v = Object.assign(load(), patch); try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} mirror(v); return v; };
 // Zaxira nusxalar: brauzer localStorage'ni tozalab yuborsa ham (iPhone/Safari shunday qilishi mumkin) qurilma ID, ro'yxat va kalit
 // IndexedDB va cookie'dan qaytariladi. Aks holda yangi ID paydo bo'lib, berilgan kalit ishlamay qolardi.
-const IDB = () => new Promise((ok, no) => { try { const r = indexedDB.open("turon-gold-gate", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } });
+const IDB = () => new Promise((ok, no) => { try { const r = indexedDB.open("videora-pro-gate", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } });
 function mirror(v) {
   const txt = JSON.stringify(v);
   IDB().then(db => { const t = db.transaction("kv", "readwrite"); t.objectStore("kv").put(txt, KEY); t.oncomplete = () => db.close(); }).catch(() => {});
@@ -31,7 +31,7 @@ async function deviceId() {
   if (!id) {
     const rnd = crypto.getRandomValues(new Uint8Array(32));
     const h = crypto.subtle ? new Uint8Array(await crypto.subtle.digest("SHA-256", rnd)) : rnd;
-    id = "TG" + base32(h).slice(0, 14);
+    id = "VP" + base32(h).slice(0, 14);
     store({ device: id });
   }
   return id;
@@ -41,8 +41,8 @@ const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 export async function verify(key, id) {
   if (!LICENSE.pub) return false;
   try {
-    // butun xabar qo'yilgan bo'lsa ham ("Turon Gold kalitingiz: TGK-…") — ichidan kalitning o'zini olamiz
-    const m = /TGK-?([A-Za-z0-9_-]{86})(?![A-Za-z0-9_-])/i.exec(String(key));   // imzo = 64 bayt = aniq 86 belgi
+    // butun xabar qo'yilgan bo'lsa ham ("Videora Pro kalitingiz: VPK-…") — ichidan kalitning o'zini olamiz
+    const m = /VPK-?([A-Za-z0-9_-]{86})(?![A-Za-z0-9_-])/i.exec(String(key));   // imzo = 64 bayt = aniq 86 belgi
     let raw = (m ? m[0] : String(key).trim()).replace(/\s+/g, "").replace(new RegExp("^" + LICENSE.prefix.replace("-", "-?"), "i"), "").replace(/-/g, "+").replace(/_/g, "/");
     while (raw.length % 4) raw += "=";
     const sig = b64(raw); if (sig.length !== 64) return false;
@@ -113,12 +113,12 @@ export function startGate() {
       el("h2", {}, "Kalit olish"),
       el("p", {}, "Kalit faqat shu qurilmada ishlaydi va yangilanishdan keyin ham saqlanadi."),
       el("div", { class: "gate-id" }, el("small", {}, "Qurilma ID"), el("strong", {}, shown(id)), copy),
-      el("ol", {}, ["Qurilma ID’ni nusxalang.", "Telegram botni oching va ID’ni yuboring.", "Bot yuborgan kalitni keyingi oynaga qoʻying."]
+      el("ol", {}, ["Qurilma ID’ni nusxalang.", "Adminga Telegram’da ID’ni yuboring.", "Admin yuborgan kalitni keyingi oynaga qoʻying."]
         .map((t, i) => el("li", {}, el("b", {}, String(i + 1)), el("span", {}, t)))),
       el("button", { type: "button", class: "btn gold", onClick: async () => {
         try { await navigator.clipboard.writeText(shown(id)); } catch {}
-        openUrl("https://t.me/" + BOT); setTimeout(() => show("enter"), 600);
-      } }, "Botdan kalit olish"),
+        openUrl("https://t.me/" + ADMIN); setTimeout(() => show("enter"), 600);
+      } }, "Admindan kalit olish"),
       el("button", { type: "button", class: "btn", onClick: () => show("enter") }, "Kalitim bor"),
       el("p", { class: "gate-small" }, "Tugma bosilganda ID oʻzi nusxalanadi — chatga qoʻyib yuboring.")
     ];
@@ -134,16 +134,16 @@ export function startGate() {
     go.addEventListener("click", async () => {
       go.disabled = true;
       if (await verify(input.value, id)) { store({ licence: input.value.trim().replace(/\s+/g, "") }); licensed = true; show("done"); }
-      else { err.textContent = "Bu kalit shu qurilmaga mos emas. Botga aynan shu Qurilma ID’ni yuborib kalit oling."; err.hidden = false; row.classList.add("bad"); go.disabled = false; }
+      else { err.textContent = "Bu kalit shu qurilmaga mos emas. Adminga aynan shu Qurilma ID’ni yuborib kalit oling."; err.hidden = false; row.classList.add("bad"); go.disabled = false; }
     });
     return [
       steps(3), back("key"),
       el("h2", {}, "Kalitni kiriting"),
-      el("p", {}, "Bot yuborgan kalitni (yoki butun xabarni) shu yerga qoʻying."),
+      el("p", {}, "Admin yuborgan kalitni (yoki butun xabarni) shu yerga qoʻying."),
       field("Kalit", row), err,
       el("div", { class: "gate-line" }, el("span", {}, "Qurilma ID"), el("span", {}, shown(id))),
       go,
-      el("p", { class: "gate-small" }, "Kalit yoʻqmi? ", el("button", { type: "button", class: "gate-link", onClick: () => show("key") }, "Turon botdan olish"))
+      el("p", { class: "gate-small" }, "Kalit yoʻqmi? ", el("button", { type: "button", class: "gate-link", onClick: () => show("key") }, "Admindan olish"))
     ];
   }
   function done() {
