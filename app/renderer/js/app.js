@@ -33,46 +33,101 @@ export function navigate(route, arg) {
   if (app.cleanup) { try { app.cleanup(); } catch {} app.cleanup = null; }
   document.body.classList.remove("studio-mode");
   app.route = route;
-  $$(".side button[data-go]").forEach(b => b.classList.toggle("on", b.dataset.go === route || ((route === "topics" || route === "tplEdit") && b.dataset.go === "create")));
+  if (route === "home" || route === "create" || route === "projects") app.fmt = null;
+  const hl = route === "format" || route === "topics" ? "home" : route === "tplEdit" ? "create" : route === "tutorials" ? "analytics" : route;
+  $$(".side button[data-go]").forEach(b => b.classList.toggle("on", b.dataset.go === hl));
   view.scrollTop = 0;
-  ({ home, projects, create, topics, tutorials, settings, project: openProject, tplEdit })[route]?.(arg);
+  ({ home, projects, create, topics, tutorials, settings, project: openProject, tplEdit, format: formatPage, analytics })[route]?.(arg);
 }
 
-/* ---------------- Bosh sahifa ---------------- */
+/* ---------------- Bosh sahifa (Videora PRO) ---------------- */
+const UI = n => `app://turon/assets/ui/${n}.jpg`;
 function home() {
-  const slides = Object.entries(TOPICS).flatMap(([tpl, list]) => list.map(x => ({ tpl, ...x })));
-  let idx = 0, paused = false;
-  view.innerHTML = `<div class="page">
-    <div class="page-head"><h1>${t("Bosh sahifa")}</h1></div>
-    <section class="hero" id="hero">
-      ${slides.map((s, i) => `<div class="hero-slide${i === 0 ? " on" : ""}" style="background-image:url('${cover(s.hero)}')"></div>`).join("")}
-      <div class="hero-text"><span class="pill" id="heroTpl"></span><h2 id="heroName"></h2>
-        <button class="btn gold" id="heroGo">${t("Qo'llash")} ${icon("chevR")}</button></div>
-      <div class="hero-dots" id="heroDots"></div>
-      <div class="hero-ctrl"><button id="heroPrev">${icon("chevL")}</button><button id="heroPause">${icon("pause")}</button><button id="heroNext">${icon("chevR")}</button></div>
-    </section>
-    <h2 class="sec">${t("Shablonlar")}</h2>
-    <div class="tpl-grid">${TEMPLATES.map(tplCard).join("")}</div>
-    <h2 class="sec">${t("Oxirgi loyihalar")} <button class="btn sm ghost" data-go="projects">${t("Hammasi")} ${icon("chevR")}</button></h2>
-    <div class="proj-grid" id="recent"></div>
+  view.innerHTML = `<div class="page pro">
+    <div class="pro-head"><span class="pro-badge">${icon("camera")}</span><h1>Video yaratish</h1></div>
+    <div class="fmt-row">
+      <button class="fmt-card long" data-go="format" data-arg="long"><img src="${UI("home-long")}" alt=""><span class="fmt-txt"><b>Long<br>videolar</b><span class="chip">${icon("monitor")} 16:9 · Gorizontal</span></span></button>
+      <button class="fmt-card shorts" data-go="format" data-arg="shorts"><img src="${UI("home-shorts")}" alt=""><span class="fmt-txt"><b>Shorts<br>videolar</b><span class="chip">${icon("phone")} 9:16 · Vertikal</span></span></button>
+    </div>
+    <h2 class="pro-sec"><span class="yt-ic">${icon("play")}</span>YouTube markazi</h2>
+    <div class="yt-row">
+      <button class="yt-card c1" data-go="analytics"><img src="${UI("yt-analytics")}" alt=""><b>Kanal tahlili</b>${icon("chevR")}</button>
+      <button class="yt-card c2" data-go="analytics" data-arg="upload"><img src="${UI("yt-upload")}" alt=""><b>Video joylash</b>${icon("chevR")}</button>
+      <button class="yt-card c3" data-go="tutorials"><img src="${UI("yt-lessons")}" alt=""><b>Darsliklar</b>${icon("chevR")}</button>
+    </div>
+    <h2 class="pro-sec"><span class="fold-ic">${icon("folder")}</span>Mening loyihalarim <button class="btn sm ghost" data-go="projects">${t("Hammasi")} ${icon("chevR")}</button></h2>
+    <div class="proj-grid pro-recent" id="recent"></div>
   </div>`;
-  const show = i => {
-    idx = (i + slides.length) % slides.length;
-    $$(".hero-slide").forEach((el, k) => el.classList.toggle("on", k === idx));
-    const s = slides[idx];
-    $("#heroTpl").textContent = TEMPLATES.find(x => x.id === s.tpl).name;
-    $("#heroName").textContent = s.name;
-    $("#heroDots").innerHTML = slides.map((_, k) => `<i class="${k === idx ? "on" : ""}"></i>`).join("");
+  renderProjectCards($("#recent"), 3);
+}
+
+/* Long / Shorts yo'nalishlari */
+const FORMATS = {
+  long: { title: "Long videolar", ratio: "16:9", size: "16:9 · 1920 × 1080", ic: "monitor", items: [
+    { id: "quiz", name: "Quiz", img: "long-quiz", go: ["topics", "quiz"] },
+    { id: "stickman", name: "Stickman", img: "long-stickman", go: ["topics", "stickman"] },
+    { id: "comparison", name: "Comparison", img: "long-comparison", soon: true },
+    { id: "monster", name: "Monster", img: "long-monster", go: ["topic", "monster", "creatures"], wide: true },
+    { id: "stories", name: "Hikoyalar", img: "long-stories", go: ["topics", "stories"], wide: true }
+  ], feat: { name: "Bayroqni top", img: "long-quiz", tpl: "quiz", topic: "flag" } },
+  shorts: { title: "Shorts videolar", ratio: "9:16", size: "9:16 · 1080 × 1920", ic: "phone", items: [
+    { id: "quiz", name: "Quiz", img: "sh-quiz", go: ["topics", "quiz"] },
+    { id: "stickman", name: "Stickman", img: "sh-stickman", go: ["topics", "stickman"] },
+    { id: "comparison", name: "Comparison", img: "sh-comparison", soon: true },
+    { id: "monster", name: "Monster", img: "sh-monster", go: ["topic", "monster", "creatures"] },
+    { id: "football", name: "Futbol", img: "sh-football", go: ["topic", "quiz", "football"], wide: true },
+    { id: "tiles", name: "Tiles Hop", img: "sh-tiles", soon: true, beta: true, wide: true },
+    { id: "clip", name: "Shorts qirqish", img: "sh-clip", soon: true, wide: true }
+  ], feat: { name: "Futbol", img: "sh-football", tpl: "quiz", topic: "football" } }
+};
+function favs() { return new Set(app.settings.favFormats || []); }
+function formatPage(kind = "long") {
+  const F = FORMATS[kind] || FORMATS.long, fv = favs();
+  app.fmt = F.ratio; app.fmtKind = kind;
+  const card = x => `<div class="nf-card${x.wide ? " wide" : ""}" data-nf="${x.id}">
+      <button class="nf-art" data-open="${x.id}"><img src="${UI(x.img)}" alt="">${x.soon ? `<span class="soon">${x.beta ? "Sinov" : t("Tez orada")}</span>` : ""}</button>
+      <button class="nf-star${fv.has(kind + ":" + x.id) ? " on" : ""}" data-star="${x.id}" title="Sevimli">${icon("star")}</button>
+      <div class="nf-foot"><b>${esc(x.name)}</b><button class="nf-demo" data-demo="${x.id}">${icon("play")} Namuna</button></div></div>`;
+  view.innerHTML = `<div class="page pro ${kind}">
+    <div class="pro-head"><button class="back-sq" data-go="home">${icon("arrowL")}</button><span class="vbar"></span><h1>${F.title}</h1><span class="chip big">${icon(F.ic)} ${F.size}</span></div>
+    <div class="nf-wrap"><div class="nf-grid ${kind}">${F.items.map(card).join("")}</div>
+      <div class="nf-feat"><button class="nf-feat-art" data-feat="1"><img src="${UI(F.feat.img)}" alt=""></button><b>${esc(F.feat.name)}</b><button class="btn gold" data-feat="1">${icon("plus")} Loyiha yaratish</button></div></div>
+  </div>`;
+  const open = id => {
+    const x = F.items.find(i => i.id === id); if (!x) return;
+    if (x.soon) return toast("Bu yo'nalish keyingi bosqichda qo'shiladi.");
+    if (x.go[0] === "topics") navigate("topics", x.go[1]); else startTopic(x.go[1], x.go[2]);
   };
-  show(0);
-  const tm = setInterval(() => { if (!paused) show(idx + 1); }, 3000);
-  app.cleanup = () => clearInterval(tm);
-  $("#heroPrev").onclick = () => show(idx - 1);
-  $("#heroNext").onclick = () => show(idx + 1);
-  $("#heroPause").onclick = e => { paused = !paused; e.currentTarget.innerHTML = icon(paused ? "play" : "pause"); };
-  $("#heroGo").onclick = () => startTopic(slides[idx].tpl, slides[idx].id);
-  bindTemplates();
-  renderProjectCards($("#recent"), 4);
+  view.onclick = async e => {
+    const st = e.target.closest("[data-star]"), dm = e.target.closest("[data-demo]"), op = e.target.closest("[data-open]"), ft = e.target.closest("[data-feat]");
+    if (st) { const k = kind + ":" + st.dataset.star, s = favs(); s.has(k) ? s.delete(k) : s.add(k); st.classList.toggle("on", s.has(k)); try { app.settings = await turon.settings.set({ favFormats: [...s] }); } catch {} return; }
+    if (dm) { const x = F.items.find(i => i.id === dm.dataset.demo); return demoBox(x, () => open(x.id)); }
+    if (op) return open(op.dataset.open);
+    if (ft) return startTopic(F.feat.tpl, F.feat.topic);
+  };
+  app.cleanup = () => { view.onclick = null; };
+}
+function demoBox(x, go) {
+  const m = $("#modal"), c = $("#modalCard");
+  c.innerHTML = `<div class="demo-box"><img src="${UI(x.img)}" alt=""><div class="row"><b>${esc(x.name)}</b><span style="flex:1"></span><button class="btn ghost" id="dmX">${t("Yopish")}</button>${x.soon ? "" : `<button class="btn gold" id="dmGo">${icon("plus")} Loyiha yaratish</button>`}</div></div>`;
+  m.hidden = false;
+  const close = () => { m.hidden = true; c.innerHTML = ""; };
+  $("#dmX").onclick = close; m.onclick = e => { if (e.target === m) close(); };
+  if ($("#dmGo")) $("#dmGo").onclick = () => { close(); go(); };
+}
+
+/* YouTube markazi (Tahlil) */
+function analytics(tab) {
+  view.innerHTML = `<div class="page pro">
+    <div class="pro-head"><span class="pro-badge red">${icon("play")}</span><h1>YouTube markazi</h1></div>
+    <div class="yt-row big">
+      <button class="yt-card c1${tab !== "upload" ? " on" : ""}" data-tab="an"><img src="${UI("yt-analytics")}" alt=""><b>Kanal tahlili</b>${icon("chevR")}</button>
+      <button class="yt-card c2${tab === "upload" ? " on" : ""}" data-tab="upload"><img src="${UI("yt-upload")}" alt=""><b>Video joylash</b>${icon("chevR")}</button>
+      <button class="yt-card c3" data-go="tutorials"><img src="${UI("yt-lessons")}" alt=""><b>Darsliklar</b>${icon("chevR")}</button>
+    </div>
+    <div class="empty-state box"><h3>${tab === "upload" ? "Video joylash" : "Kanal tahlili"} — ${t("Tez orada")}</h3></div>
+  </div>`;
+  view.querySelectorAll("[data-tab]").forEach(b => { b.onclick = () => analytics(b.dataset.tab); });
 }
 function tplCard(x) {
   return `<button class="tpl" data-tpl="${x.id}" style="background-image:url('${cover(x.cover)}')">
@@ -146,19 +201,22 @@ function tplEdit(id) {
   app.cleanup = () => { view.oninput = null; view.onclick = null; };
 }
 function topics(tplId = "quiz") {
-  const tpl = TEMPLATES.find(x => x.id === tplId) || TEMPLATES[0];
-  view.innerHTML = `<div class="page">
-    <div class="back-row"><button class="btn sm ghost" data-go="create">${icon("chevL")} ${t("Shablonlar")}</button><span class="faint">${TOPICS[tpl.id].length} ${t("yo'nalish")}</span></div>
-    <div class="page-head"><div><h1>${esc(tpl.name)}</h1>${tpl.ready ? "" : '<p>Bu shablon keyingi bosqichda tayyorlanadi. Hozir Quiz ishlaydi.</p>'}</div></div>
-    <div class="topic-grid">${TOPICS[tpl.id].map(x => `<button class="tpl" data-topic="${x.id}" style="background-image:url('${cover(x.cover)}')">
+  const stories = tplId === "stories";
+  const tpl = stories ? { id: "stories", name: "Hikoyalar", ready: true } : TEMPLATES.find(x => x.id === tplId) || TEMPLATES[0];
+  const list = stories ? ["uzbek", "anim"].flatMap(k => TOPICS[k].map(x => ({ ...x, tpl: k }))) : TOPICS[tpl.id].map(x => ({ ...x, tpl: tpl.id }));
+  const fk = app.fmt ? app.fmtKind : null;
+  view.innerHTML = `<div class="page pro${fk ? " " + fk : ""}">
+    <div class="pro-head"><button class="back-sq" ${fk ? `data-go="format" data-arg="${fk}"` : 'data-go="create"'}>${icon("arrowL")}</button><span class="vbar"></span><h1>${esc(tpl.name)}</h1>${app.fmt ? `<span class="chip big">${icon(app.fmt === "9:16" ? "phone" : "monitor")} ${app.fmt}</span>` : ""}</div>
+    <div class="topic-grid">${list.map(x => `<button class="tpl" data-topic="${x.id}" data-ttpl="${x.tpl}" style="background-image:url('${cover(x.cover)}')">
       ${tpl.ready && !x.soon ? "" : `<span class="soon">${t("Tez orada")}</span>`}<span class="tpl-meta"><b>${esc(x.name)}</b></span></button>`).join("")}</div></div>`;
-  $$("[data-topic]").forEach(b => { b.onclick = () => startTopic(tpl.id, b.dataset.topic); });
+  $$("[data-topic]").forEach(b => { b.onclick = () => startTopic(b.dataset.ttpl, b.dataset.topic); });
 }
 async function startTopic(tplId, topicId) {
   if (topicOf(tplId, topicId)?.soon) { toast("Bu yo'nalish keyingi bosqichda qo'shiladi."); return; }
   try {
     const p = tplId === "quiz" ? newQuizProject(topicId) : tplId === "monster" ? newMonsterProject() : await newStoryProject(tplId, topicId);
     p.settings.lang = app.settings.lastLang || "uz";
+    if (app.fmt && p.settings) p.settings.ratio = app.fmt;
     await turon.projects.save(p);
     openProject(p.id, p);
   } catch (e) { toast(errorText(e), true); }

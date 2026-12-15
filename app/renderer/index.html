@@ -7,30 +7,31 @@
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/quiz.css">
 <link rel="stylesheet" href="css/montaj.css">
+<link rel="stylesheet" href="css/pro.css">
 </head>
 <body data-mode="dark">
 <div class="shell" id="shell">
-  <aside class="side" id="side">
-    <div class="side-logo"><img src="app://turon/assets/brand/logo.png" alt="Videora Pro"></div>
-    <nav class="side-nav">
-      <button data-go="home"><i data-i="home"></i><span data-t="Bosh sahifa">Bosh sahifa</span></button>
-      <button data-go="projects"><i data-i="folder"></i><span data-t="Loyihalarim">Loyihalarim</span></button>
-      <button data-go="create"><i data-i="plus"></i><span data-t="Yaratish">Yaratish</span></button>
-      <button data-go="tutorials"><i data-i="tv"></i><span data-t="Darsliklar">Darsliklar</span></button>
-    </nav>
-    <div class="side-bottom">
+  <header class="topbar" id="topbar">
+    <button class="brand" data-go="home"><img src="app://turon/assets/brand/logo.png" alt="Videora Pro"></button>
+    <div class="top-acts">
       <div class="follow" id="follow">
         <div class="follow-pop" id="followPop">
-          <a data-social="telegram"><i data-i="telegram"></i><span>Telegram</span></a>
-          <a data-social="instagram"><i data-i="instagram"></i><span>Instagram</span></a>
-          <a data-social="youtube"><i data-i="youtube"></i><span>YouTube</span></a>
+          <a data-social="telegram" title="Telegram"><i data-i="telegram"></i></a>
+          <a data-social="instagram" title="Instagram"><i data-i="instagram"></i></a>
+          <a data-social="youtube" title="YouTube"><i data-i="youtube"></i></a>
         </div>
       </div>
-      <div class="side-sep"></div>
-      <button data-go="settings"><i data-i="gear"></i><span data-t="Sozlamalar">Sozlamalar</span></button>
+      <button class="top-ic" data-go="settings" title="Sozlamalar"><i data-i="gear"></i></button>
     </div>
-  </aside>
+  </header>
   <main class="view" id="view"></main>
+  <nav class="side dock" id="side">
+    <button data-go="home"><i data-i="home"></i><span data-t="Bosh sahifa">Bosh sahifa</span></button>
+    <button data-go="projects"><i data-i="folder"></i><span data-t="Loyihalar">Loyihalar</span></button>
+    <button data-go="create" class="dock-plus" title="Yaratish"><i data-i="plus"></i></button>
+    <button data-go="analytics"><i data-i="chart"></i><span data-t="Tahlil">Tahlil</span></button>
+    <button data-go="settings"><i data-i="gear"></i><span data-t="Sozlamalar">Sozlamalar</span></button>
+  </nav>
 </div>
 <div class="toast" id="toast" hidden></div>
 <div class="modal" id="modal" hidden><div class="modal-card" id="modalCard"></div></div>
