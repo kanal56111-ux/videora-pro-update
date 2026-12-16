@@ -211,7 +211,7 @@ export function renderVoice(body, state) {
     const style = STYLES.find(s => s[0] === P.voice.style)?.[2] || "";
     const lang = LANG_NAME[P.settings.lang];
     const r = await turon.ai.tts({ model, text: textOf(i, k), voice: P.voice.name, style: `${style}, in ${lang} language`, projectId: P.id, name: `ovoz-${i + 1}-${k}` });
-    setClip(i, k, { url: r.url, dur: r.duration, voice: P.voice.name });
+    setClip(i, k, { url: r.url, dur: await durationOf(r.url).catch(() => r.duration), voice: P.voice.name });
     state.save();
   }
   // Bir guruh qatorni bitta Gemini so'rovida o'qitib, qatorlarga bo'lish. Aniq bo'linmasa — false (hech narsa saqlanmaydi).

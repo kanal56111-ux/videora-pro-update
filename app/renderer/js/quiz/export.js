@@ -1,6 +1,6 @@
 // MP4 eksport: kadrlar dvigatel canvas'ida chiziladi → WebCodecs H.264 → mp4-muxer; audio WAV → ffmpeg birlashtiradi.
-import { buildPlan, drawFrame } from "./engine.js";
-import { renderAudio } from "./audio.js";
+import { buildPlan, drawFrame, measureVoices } from "./engine.js";
+import { renderAudio, loadBuffer } from "./audio.js";
 import { loadKit, canvas as kitCanvas } from "./oldkit.js";
 
 export const QUALITIES = { "1080p": 1080, "2K": 1440, "4K": 2160 };
@@ -78,6 +78,7 @@ function byteSink() {
 // eng: { plan, draw(canvas,t), prepare(onStep), audio() → WAV ArrayBuffer } — boshqa shablonlar (hikoya) uchun
 export async function exportVideo(P, res, { onProgress, signal, eng }) {
   await loadKit();
+  if (!eng) await measureVoices(P, loadBuffer).catch(() => {});   // ovoz uzunliklari — haqiqiy fayldan
   const plan = eng ? eng.plan : buildPlan(P), { w, h } = exportSize(P), fps = 30;
   const target = await turon.export.pick(P.name);
   if (!target) return null;

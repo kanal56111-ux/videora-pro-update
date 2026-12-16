@@ -142,42 +142,63 @@ export function drawOption(g, st, i, text, x, y, w, h, win, fam, v) {
 }
 
 /* ---------------- sahnalar rejasi ---------------- */
+// Diktor joylari: ovoz sahna (yoki javob ochilishi) boshlanganidan LEAD s keyin boshlanadi, oxirida TAIL s bo'sh joy qoladi.
+// Sahna uzunligi = max(eng kam vaqt, LEAD + o'lchangan ovoz uzunligi + TAIL) — ovoz hech qachon kesilmaydi.
+export const VO = { lead: 0.7, tail: { intro: 0.6, q: 0.4, a: 1.0, outro: 1.0 } };
 export function buildPlan(P) {
   const L = P.look, scenes = [], events = [], voices = [];
   let t = 0;
   const ev = (time, place) => { if (L.sfx[place] && L.sfx[place] !== "none") events.push({ t: time, kind: place, id: L.sfx[place] }); };
   const vOn = P.voice.mode !== "none";
+  const dur = c => (c?.url && c.dur > 0 ? c.dur : 0);
+  const put = (sc, c, code, base, label) => { if (!dur(c)) return; const at = base - sc.s + VO.lead; (sc.voice = sc.voice || []).push({ code, at, dur: c.dur }); voices.push({ t: sc.s + at, url: c.url, off: c.off || 0, dur: c.dur, label, code }); };
   if (L.intro && L.intro !== "none") {
     const vi = vOn && P.voice.introOn !== false ? P.voice.vIntro : null;
-    const len = Math.max(INTRO_LEN, (vi?.dur || 0) + 0.9);
-    scenes.push({ type: "intro", s: t, end: t + len }); ev(t + 0.3, "word");
-    if (vi?.url) voices.push({ t: t + 0.4, url: vi.url, off: vi.off || 0, dur: vi.dur, label: "Intro" });
+    const len = Math.max(INTRO_LEN, dur(vi) ? VO.lead + dur(vi) + VO.tail.intro : 0);
+    const sc = { type: "intro", code: "intro", s: t, end: t + len }; scenes.push(sc); ev(t + 0.3, "word");
+    put(sc, vi, "intro", t, "Intro");
     t += len;
   }
-  if (L.hookOn && String(P.hook || "").trim()) { scenes.push({ type: "hook", s: t, end: t + HOOK_LEN }); ev(t + 0.05, "hook"); t += HOOK_LEN; }
+  if (L.hookOn && String(P.hook || "").trim()) { scenes.push({ type: "hook", code: "hook", s: t, end: t + HOOK_LEN }); ev(t + 0.05, "hook"); t += HOOK_LEN; }
   P.questions.forEach((q, i) => {
     const vq = vOn ? q.vq : null, va = vOn && P.voice.readAnswer ? q.va : null;
-    const read = Math.max(READ_MIN, (vq?.dur || 0) + 0.35);
-    const s = t, ts = s + read, js = ts + L.T, end = js + Math.max(isDetective(P) ? 4.5 : ANS_MIN, (va?.dur || 0) + 1.2);
-    scenes.push({ type: "q", i, q, s, ts, js, end });
+    const read = Math.max(READ_MIN, dur(vq) ? VO.lead + dur(vq) + VO.tail.q : 0);
+    const s = t, ts = s + read, js = ts + L.T, end = js + Math.max(isDetective(P) ? 4.5 : ANS_MIN, dur(va) ? VO.lead + dur(va) + VO.tail.a : 0);
+    const code = "s" + String(i + 1).padStart(2, "0");
+    const sc = { type: "q", code, i, q, s, ts, js, end }; scenes.push(sc);
     if (/^tt-/.test(L.sfx.tick || "")) events.push({ t: ts, kind: "tickfile", id: L.sfx.tick, dur: L.T });
     else for (let k = 0; k < L.T; k++) ev(ts + k, "tick");
     ev(js, "timeup"); ev(js + 0.05, "ans");
     if (cmtShown(L, i, P.questions.length)) ev(js + 0.7, "cmt");
-    if (vq?.url) voices.push({ t: s + 0.15, url: vq.url, off: vq.off || 0, dur: vq.dur, label: "Savol " + (i + 1) });
-    if (va?.url) voices.push({ t: js + 0.35, url: va.url, off: va.off || 0, dur: va.dur, label: "Javob " + (i + 1) });
+    put(sc, vq, code + "q", s, "Savol " + (i + 1));
+    put(sc, va, code + "a", js, "Javob " + (i + 1));
     t = end;
   });
   if (L.outro && L.outro !== "none") {
     const vo = vOn && P.voice.outroOn !== false ? P.voice.vOutro : null;
-    const len = Math.max(OUTRO_LEN, (vo?.dur || 0) + 1.2);
-    scenes.push({ type: "outro", s: t, end: t + len }); ev(t + 0.1, "outro");
-    if (vo?.url) voices.push({ t: t + 0.5, url: vo.url, off: vo.off || 0, dur: vo.dur, label: "Outro" });
+    const len = Math.max(OUTRO_LEN, dur(vo) ? VO.lead + dur(vo) + VO.tail.outro : 0);
+    const sc = { type: "outro", code: "outro", s: t, end: t + len }; scenes.push(sc); ev(t + 0.1, "outro");
+    put(sc, vo, "outro", t, "Outro");
     t += len;
   }
   scenes.forEach((sc, k) => { if (k > 0 && transFor(L, k) !== "none") ev(sc.s, "trans"); });
   const qs = scenes.filter(s => s.type === "q");
-  return { scenes, items: qs, events, voices, total: Math.max(t, 1) };
+  const total = Math.max(t, 1);
+  // bitta vaqt jadvali: rasm ham, ovoz ham shundan oladi
+  const segs = scenes.map(sc => ({ code: sc.code, start: sc.s, dur: sc.end - sc.s, voice: sc.voice || [] }));
+  return { scenes, items: qs, events, voices, segs, total };
+}
+// Ovoz uzunliklarini taxmin emas, haqiqiy fayldan o'lchash (decodeAudioData → AudioBuffer.duration).
+// Butun fayl bo'lsa — dur = fayl uzunligi; kesilgan bo'lak bo'lsa — fayl oxiridan oshmaydi. O'zgargan bo'lsa true.
+export async function measureVoices(P, loadBuffer) {
+  const clips = [P.voice?.vIntro, P.voice?.vOutro, ...P.questions.flatMap(q => [q.vq, q.va])].filter(c => c?.url);
+  let changed = false;
+  for (const c of clips) {
+    let b; try { b = await loadBuffer(c.url); } catch { continue; }
+    const real = (c.single || c.batch || c.off) ? Math.max(0.05, Math.min(c.dur || 0, b.duration - (c.off || 0))) : b.duration;
+    if (!(Math.abs((c.dur || 0) - real) < 0.001)) { c.dur = real; changed = true; }
+  }
+  return changed;
 }
 export function sceneIndex(plan, t) { let k = 0; plan.scenes.forEach((s, i) => { if (t >= s.s) k = i; }); return k; }
 export function sceneAt(plan, t) { const sc = plan.scenes[sceneIndex(plan, t)]; return { sc, it: sc?.type === "q" ? sc : plan.items.find(x => x.s >= (sc?.s ?? 0)) || plan.items[0] }; }

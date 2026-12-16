@@ -14,26 +14,13 @@ async function downloadModel(lang) {
   try { await turon.speech.getModel(lang); } finally { off(); m.hidden = true; }
 }
 
-// Qaytaradi: { segs: [{ off, dur }], exact: true|false, note }
+// Qaytaradi: { segs: [{ off, dur }], exact, total, note }
+// Videora usuli: ovoz 10 ms bo'laklarda o'lchanadi, pauzalar topiladi, gaplar bo'g'inlar bo'yicha pauzalarga moslanadi
+// (quiz/voicesplit.js). Nutqni aniqlash modeli (Vosk) bu yerda ishlatilmaydi — o'zbek tilida gaplarni noto'g'ri joyga qo'yardi.
 export async function cutVoice(url, lines, lang, onStatus) {
-  onStatus?.("Audio eshitilmoqda va gaplarga bo'linmoqda…");
-  try {
-    let r = await turon.speech.align({ url, lines, lang });
-    if (r?.needModel) {
-      if (await confirmBox("Nutq modeli kerak", `Audioni gaplarga aniq bo'lish uchun shu til modeli kerak (${r.needModel}, taxminan 40–100 MB). Yuklab olinsinmi?`, "Yuklab olish")) {
-        await downloadModel(lang); onStatus?.("Audio eshitilmoqda va gaplarga bo'linmoqda…");
-        r = await turon.speech.align({ url, lines, lang });
-      }
-    }
-    if (r?.starts?.length === lines.length) {
-      const segs = r.starts.map((s, i) => ({ off: s, dur: Math.max(.2, (r.starts[i + 1] ?? r.total) - s) }));
-      const weak = r.sure.filter(x => x < .5).length;
-      return { segs, exact: true, total: r.total, note: weak ? `${weak} ta gapda ishonch past — ▶ bilan tekshiring` : "" };
-    }
-    if (r?.unavailable) console.warn(r.unavailable);
-  } catch (er) { console.warn("align:", er); toast("Aniq bo'lish ishlamadi: " + errorText(er) + ". Pauzalar bo'yicha bo'linadi.", true); }
+  onStatus?.("Audio o'lchanmoqda va gaplarga bo'linmoqda…");
   const buf = await loadBuffer(url);
-  return { segs: splitAudio(buf, lines, .5), exact: false, total: buf.duration, note: "Pauzalar bo'yicha taxminiy bo'lindi — ▶ bilan tekshiring" };
+  return { segs: splitAudio(buf, lines), exact: true, total: buf.duration, note: "" };
 }
 
 // Tayyor loyiha: audioni tinglab gaplarga bo'lish (FlowCraft "Tayyor loyiha").

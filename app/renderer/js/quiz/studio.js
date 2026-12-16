@@ -2,9 +2,9 @@
 // Materiallar eski Turon Gold dvigatelidan (oldkit): galereya rasmlari o'sha dvigatelning o'zi chizadi.
 import { $, $$, esc, icon, toast, errorText, fmt, modal, paintIcons } from "../ui.js";
 import { t } from "../i18n.js";
-import { CAT, A, liveOf, liveName, buildPlan, sceneIndex, sceneAt, drawFrame, boxes, baseSize, Resources, tf, BG_VARY, CHAR_VARY, liveIdsUsed, OPT_STYLES } from "./engine.js";
+import { CAT, A, liveOf, liveName, buildPlan, sceneIndex, sceneAt, drawFrame, boxes, baseSize, Resources, tf, BG_VARY, CHAR_VARY, liveIdsUsed, OPT_STYLES, measureVoices } from "./engine.js";
 import { loadKit, K, canvas as kitCanvas, gal, items, cats, thumb, introThumb, drawHook, drawOutro, sfxPreview, musicPreview, musicStop, sfxLabel, loadFont, kitWait } from "./oldkit.js";
-import { Player, sfxPeaks, musicPeaks, drawWave, prepareAudio } from "./audio.js";
+import { Player, sfxPeaks, musicPeaks, drawWave, prepareAudio, loadBuffer } from "./audio.js";
 import { exportVideo, exportSize, QUALITIES } from "./export.js";
 
 const ROLE = { think: "O'ylayapti", win: "G'alaba", hello: "Salom", bye: "Xayr", surprise: "Hayron", sad: "Xafa", sleep: "Uxlayapti", move: "Harakatda" };
@@ -476,6 +476,7 @@ export function openStudio(body, state) {
     kitWait([L.timer, L.clock]).then(() => draw());
     if (L.charKind === "live") liveIdsUsed(P).forEach(id => res.clip(id).extract().catch(() => {}));
     prepareAudio(P, plan).catch(() => {});
+    measureVoices(P, loadBuffer).then(ch => { if (ch && alive2) { state.save(); replan(); draw(); } }).catch(() => {});
     renderRail(); renderLib(); renderProps(); renderScenes(); fit();
     paintIcons(body);
     return () => {

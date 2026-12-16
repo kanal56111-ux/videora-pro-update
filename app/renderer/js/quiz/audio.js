@@ -1,5 +1,5 @@
 // Ovoz: preview ijrosi va eksport uchun to'liq audio. Ovoz effektlari va musiqa — eski dvigateldan (oldkit).
-// Musiqa diktor gapirganda pasayadi, taymer paytida ko'tariladi (eski Turon Gold kabi).
+// Musiqa diktor gapirganda 45% gacha pasayadi, taymer paytida ko'tariladi (eski Turon Gold kabi).
 import { sfxBuffer, musicBuffer, ttBuffer } from "./oldkit.js";
 
 const BUFS = new Map();
@@ -38,23 +38,30 @@ async function schedule(ctx, P, plan, t0, out, quick) {
   const now = ctx.currentTime + 0.03;
   const bus = v => { const g = ctx.createGain(); g.gain.value = v; g.connect(out); buses.push(g); return g; };
   const sfxBus = bus(L.mute.sfx ? 0 : L.vol.sfx / 100), voiceBus = bus(L.mute.voice ? 0 : L.vol.voice / 100);
-  const play = (buf, at, off, dur, dest) => {
+  const play = (buf, at, off, dur, dest, fade) => {
     let when = now + (at - t0); off = off || 0; dur = dur ?? buf.duration - off;
     if (when + dur <= now) return;
     if (when < now) { const d = now - when; off += d; dur -= d; when = now; }
     if (!isFinite(when) || !isFinite(off) || !isFinite(dur)) return;   // buzilgan qiymat bo'lsa — shu bo'lakni o'tkazamiz, ijro to'xtamasin
-    const s = ctx.createBufferSource(); s.buffer = buf; s.connect(dest); s.start(when, Math.max(0, off), Math.max(0.01, dur)); srcs.push(s);
+    const s = ctx.createBufferSource(); s.buffer = buf;
+    if (fade) {   // diktor bo'lagi: uchlari 12 ms fade — kesilgan joyda «chiq» eshitilmasin
+      const g = ctx.createGain(), F = Math.min(0.012, dur / 3);
+      g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(1, when + F);
+      g.gain.setValueAtTime(1, when + dur - F); g.gain.linearRampToValueAtTime(0, when + dur);
+      s.connect(g); g.connect(dest); buses.push(g);
+    } else s.connect(dest);
+    s.start(when, Math.max(0, off), Math.max(0.01, dur)); srcs.push(s);
   };
   for (const ev of plan.events) {
     if (ev.kind === "tickfile") { const b = await capped(ttOf(ev.id), W(50)); if (b) play(b, ev.t, 0, Math.min(b.duration, ev.dur + 1.2), sfxBus); continue; }
     const r = await capped(sfxOf(ev.kind, ev.id), W(50)); if (r) play(r.buf, ev.t + r.lead, 0, null, sfxBus);
   }
-  for (const v of plan.voices) { const b = await capped(loadBuffer(v.url).catch(() => null), W(50)); if (b) play(b, v.t, v.off, Math.min(v.dur || b.duration, b.duration - v.off), voiceBus); }
+  for (const v of plan.voices) { const b = await capped(loadBuffer(v.url).catch(() => null), W(50)); if (b) play(b, v.t, v.off, Math.min(v.dur || b.duration, b.duration - v.off), voiceBus, true); }
   // musiqa + avtomatik balandlik
   const mb = L.music && L.music !== "none" ? await capped(musOf(L.music), W(50)) : null;
   if (mb && !L.mute.music) {
     const mv = L.vol.music / 100, g = bus(mv), speech = plan.voices.map(v => [v.t - .15, v.t + v.dur + .25]), timers = plan.items.map(it => [it.ts, it.js]);
-    const lvl = x => { for (const s of speech) if (x >= s[0] && x <= s[1]) return mv * .3; for (const s of timers) if (x >= s[0] && x <= s[1]) return Math.min(1, mv * 1.5); return mv; };
+    const lvl = x => { for (const s of speech) if (x >= s[0] && x <= s[1]) return mv * .45; for (const s of timers) if (x >= s[0] && x <= s[1]) return Math.min(1, mv * 1.5); return mv; };
     const marks = [...speech.flat(), ...timers.flat()].sort((a, b) => a - b);
     g.gain.setValueAtTime(Math.max(1e-4, lvl(t0)), now);
     marks.forEach(m => { if (m > t0) g.gain.setTargetAtTime(Math.max(1e-4, lvl(m + .02)), now + (m - t0), .12); });
