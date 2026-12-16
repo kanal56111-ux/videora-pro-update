@@ -511,7 +511,9 @@ ipcMain.handle("web:target", (e, projectId) => { webTarget = { wc: e.sender, pro
 ipcMain.handle("flow:open", (e, projectId) => { webTarget = { wc: e.sender, projectId }; return true; });
 function sendImage(file, name) { if (webTarget && !webTarget.wc.isDestroyed()) webTarget.wc.send("flow:image", { url: dataUrl(file), name }); }
 function setupWebPartitions() {
-  const ua = session.defaultSession.getUserAgent().replace(/\s*(Electron|turon-gold)\/\S+/gi, "");
+  // Oddiy Chrome bilan bir xil brauzer nomi (dastur nomi va Electron yozilmaydi; Chrome kabi versiya qisqartirilgan)
+  const osTok = process.platform === "win32" ? "Windows NT 10.0; Win64; x64" : process.platform === "darwin" ? "Macintosh; Intel Mac OS X 10_15_7" : "X11; Linux x86_64";
+  const ua = `Mozilla/5.0 (${osTok}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${(process.versions.chrome || "130").split(".")[0]}.0.0.0 Safari/537.36`;
   for (const part of ["persist:flow", "persist:web", "persist:ai"]) {
     const ses = session.fromPartition(part);
     ses.setUserAgent(ua);
