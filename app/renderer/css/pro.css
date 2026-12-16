@@ -319,3 +319,15 @@ html.mobile .topbar .brand img { height: 40px; }
   .topbar { padding: 6px 24px; } .topbar .brand img { height: 38px; } .top-ic { width: 40px; height: 40px; }
 }
 @media (min-width: 861px) { .side.dock { width: min(900px, calc(100% - 48px)); margin: 0 auto 10px; justify-self: center; } }
+
+/* Shorts: hamma kartalar vertikal 9:16 */
+.nf-grid.shorts { grid-template-columns: repeat(7, minmax(0, 1fr)) !important; gap: 12px; }
+.nf-grid.shorts .nf-card, .nf-grid.shorts .nf-card.wide { grid-column: span 1 !important; }
+.nf-grid.shorts .nf-art img, .nf-grid.shorts .nf-card.wide .nf-art img { aspect-ratio: 9 / 16 !important; object-fit: cover; }
+.nf-grid.shorts .nf-foot { flex-direction: column; gap: 6px; padding: 8px 6px 10px; }
+.nf-grid.shorts .nf-foot b { font-size: 16px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.nf-grid.shorts .nf-demo { height: 28px; padding: 0 10px; font-size: 12px; }
+.nf-grid.shorts .nf-star { width: 32px; height: 32px; right: 6px; top: 6px; } .nf-grid.shorts .nf-star svg { width: 18px; height: 18px; }
+.nf-grid.shorts .nf-art .soon { left: 6px; top: 8px; font-size: 11px; padding: 3px 8px; }
+@media (max-width: 1100px) { .nf-grid.shorts { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; } }
+@media (max-width: 860px) { .nf-grid.shorts { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px; } .nf-grid.shorts .nf-foot b { font-size: 13px; } }
