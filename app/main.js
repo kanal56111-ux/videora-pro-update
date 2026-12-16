@@ -527,7 +527,8 @@ app.on("web-contents-created", (e, contents) => {
   });
   if (contents.getType() !== "webview") return;
   contents.setWindowOpenHandler(({ url }) => {
-    if (/accounts\.google\.com|pinterest\.[a-z.]+\/oauth|facebook\.com\/.*oauth|auth\.openai\.com|appleid\.apple\.com|login\.microsoftonline\.com/i.test(url)) // kirish oynasi: alohida kichik oyna, o'sha seans bilan
+    // kirish oynalari: Google, Apple, Microsoft, OpenAI va Firebase (ElevenLabs «Sign in with Google» shu orqali ochiladi)
+    if (/accounts\.google\.com|pinterest\.[a-z.]+\/oauth|facebook\.com\/.*oauth|auth\.openai\.com|appleid\.apple\.com|login\.microsoftonline\.com|\.firebaseapp\.com\/__\/auth|elevenlabs\.io\/.*(auth|sign|login)|claude\.ai\/.*(auth|login)/i.test(url)) // kirish oynasi: alohida kichik oyna, o'sha seans bilan
       return { action: "allow", overrideBrowserWindowOptions: { width: 520, height: 700, autoHideMenuBar: true, parent: BrowserWindow.fromWebContents(contents.hostWebContents) || undefined, webPreferences: { partition: contents.session === session.fromPartition("persist:flow") ? "persist:flow" : contents.session === session.fromPartition("persist:ai") ? "persist:ai" : "persist:web", contextIsolation: true, sandbox: true } } };
     if (WEB_HOSTS.test(url)) contents.loadURL(url); else shell.openExternal(url);
     return { action: "deny" };
