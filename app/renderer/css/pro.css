@@ -289,3 +289,33 @@ html.mobile .topbar .brand img { height: 40px; }
 @media (max-width: 860px) { .clip-stage { flex: none; height: 56vh; } .clip-stage canvas.wide { height: auto; } .clip-stage:has(canvas.wide) { height: auto; } }
 .demo-box video { width: 100%; max-height: 66vh; display: block; margin-bottom: 14px; border-radius: 14px; background: #000; object-fit: contain; }
 .demo-box.tall video { width: auto; height: 66vh; max-width: 100%; margin: 0 auto 14px; aspect-ratio: 9 / 16; }
+
+/* --- ixchamroq o'lchamlar (kompyuter) --- */
+@media (min-width: 861px) {
+  .page.pro { max-width: 1180px; padding: 16px 24px 24px; }
+  .pro-head { margin-bottom: 14px; gap: 12px; }
+  .pro-head h1 { font-size: 28px; }
+  .pro-badge { width: 46px; height: 46px; border-radius: 13px; } .pro-badge svg { width: 24px; height: 24px; }
+  .back-sq { width: 44px; height: 44px; } .back-sq svg { width: 22px; height: 22px; } .vbar { height: 32px; }
+  .chip.big { height: 38px; font-size: 15px; padding: 0 16px; }
+  h2.pro-sec { font-size: 22px; margin: 20px 0 12px; }
+  .yt-ic { width: 40px; height: 28px; } .fold-ic svg { width: 32px; height: 28px; }
+  .fmt-card { min-height: 0; height: 190px; padding: 12px 20px; }
+  .fmt-card img { width: auto; height: 166px; max-width: 40%; }
+  .fmt-txt b { font-size: 32px; } .fmt-txt { gap: 10px; }
+  .yt-card { height: 84px; } .yt-card img { width: 88px; height: 68px; } .yt-card b { font-size: 19px; }
+  .nf-art img { aspect-ratio: 16 / 7; }
+  .nf-card.wide .nf-art img { aspect-ratio: 16 / 4.6; }
+  .nf-foot { padding: 8px 12px 10px; } .nf-foot b { font-size: 19px; }
+  .nf-demo { height: 32px; padding: 0 14px; font-size: 13px; }
+  .nf-grid.shorts .nf-art img { aspect-ratio: 1 / 0.82; }
+  .nf-grid.shorts .nf-card.wide .nf-art img { aspect-ratio: 16 / 8; }
+  .nf-feat { padding: 10px 18px; } .nf-feat-art img { width: 150px; height: 84px; } .nf-feat > b { font-size: 26px; } .nf-feat .btn { height: 46px; font-size: 16px; }
+  .side.dock { margin: 0 24px 10px; padding: 4px 12px; border-radius: 20px; }
+  .side.dock button[data-go] { height: 50px; font-size: 12.5px; gap: 2px; max-width: 170px; }
+  .side.dock button[data-go] svg { width: 21px; height: 21px; }
+  .side.dock .dock-plus { width: 58px; height: 58px !important; margin-top: -18px; }
+  .side.dock .dock-plus svg { width: 26px !important; height: 26px !important; }
+  .topbar { padding: 6px 24px; } .topbar .brand img { height: 38px; } .top-ic { width: 40px; height: 40px; }
+}
+@media (min-width: 861px) { .side.dock { width: min(900px, calc(100% - 48px)); margin: 0 auto 10px; justify-self: center; } }
