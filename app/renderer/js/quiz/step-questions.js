@@ -95,7 +95,7 @@ Javobimdan keyin tanlangan yo'nalishni bir jumlada takrorla va «Shu bo'yicha da
 Har bir faktni tekshir — noto'g'ri yoki bahsli fakt bo'lmasin, savollar takrorlanmasin. Oxirida so'ra: «Savollar shunday bo'lsinmi yoki biror savolni almashtiraymi?» Men o'zgartirish so'rasam — tuzatib, ro'yxatni qayta ko'rsat.
 
 5-qadam — Videora Pro uchun yakuniy javob: men tasdiqlaganimdan keyin quyidagi formatda bitta JSON ber.
-Avval faqat shu bitta jumlani yoz: «Kod blokining yuqori o'ng burchagidagi «Copy» (Nusxalash) tugmasini bosing va Videora Pro'dagi «2. Javobni shu yerga qo'ying» maydoniga qo'ying.»
+Avval faqat shu bitta jumlani yoz: «Videora Pro'da «Javobni olish» tugmasini bosing (yoki kod blokidagi «Copy» tugmasini bosib, javobni Videora Pro'ga qo'ying).»
 Keyin BITTA \`\`\`json kod blokini ber va undan keyin hech narsa yozma. Keyin men biror narsani o'zgartirishni so'rasam ham, har safar JSON'ni to'liq, qaytadan ber.
 
 JSON TALABLARI (dastur aynan shuni o'qiydi — buzma)
@@ -233,7 +233,16 @@ export function renderQuestions(body, state) {
         <button class="btn gold" id="aiGo">${icon("sparkle")} ${t("Savollarni yaratish")}</button>
       </div>
       <p class="faint">Xizmatni Sozlamalar → AI modellari bo'limida almashtirasiz.${P.questions.length ? ` Hozirgi ${P.questions.length} ta savol almashtiriladi.` : ""}</p>
-      <div class="err-msg" id="aiErr"></div></div>`;
+      <div class="err-msg" id="aiErr"></div>
+      <div class="gen-or"><span>yoki tayyor master prompt bilan</span></div>
+      <div id="aiApps">${aiButtonsHtml()}</div></div>`;
+    $("#aiApps").onclick = e => {
+      const a = e.target.closest("[data-ai]"); if (!a) return;
+      if (a.dataset.ai === "copy") return copyText(uzChat(extText()));
+      const onAnswer = txt => { applyResult(parseAny(txt)); setMode("list"); return P.questions.length; };
+      openAI(a.dataset.ai, extText(), onAnswer);
+      if (turon.platform === "mobile") setMode("ext");
+    };
     $("#aiGo").onclick = async () => {
       const btn = $("#aiGo"); busy = true; btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Yozilmoqda…'; $("#aiErr").textContent = "";
       try {
@@ -257,7 +266,7 @@ export function renderQuestions(body, state) {
         <textarea class="input" id="extIn" rows="12" placeholder="AI javobini qo'ying…"></textarea>
         <div class="row"><button class="btn" id="extPaste">${icon("paste")} Buferdan qo'yish</button><button class="btn gold" id="extImport">Savollarga aylantirish</button></div>
         <div class="err-msg" id="extErr"></div></div></div>`;
-    $("#extAis").onclick = e => { const a = e.target.closest("[data-ai]"); if (!a) return; if (a.dataset.ai === "copy") copyText(uzChat(extText())); else openAI(a.dataset.ai, extText()); };
+    $("#extAis").onclick = e => { const a = e.target.closest("[data-ai]"); if (!a) return; if (a.dataset.ai === "copy") copyText(uzChat(extText())); else openAI(a.dataset.ai, extText(), txt => { applyResult(parseAny(txt)); setMode("list"); return P.questions.length; }); };
     $("#extPaste").onclick = async () => { try { $("#extIn").value = await navigator.clipboard.readText(); } catch { toast("Buferni o'qib bo'lmadi", true); } };
     $("#extImport").onclick = () => {
       try { applyResult(parseAny(cleanPasted($("#extIn").value))); toast(P.questions.length + " ta savol qo'shildi"); setMode("list"); }

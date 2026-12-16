@@ -492,13 +492,13 @@ ipcMain.handle("media:folder", async (e, projectId, kind) => {
 // Sahifalar interfeys ichidagi <webview> da ochiladi. Foydalanuvchi o'zi rasm yaratadi/tanlaydi;
 // yuklab olingan yoki "Savolga qo'yish" bosilgan rasm loyihaga tushadi va tanlangan savolga qo'yiladi.
 let webTarget = null;
-const WEB_HOSTS = /^https:\/\/([a-z0-9-]+\.)*(labs\.google|flow\.google\.com|google\.com|gstatic\.com|googleusercontent\.com|pinterest\.[a-z.]+|pinimg\.com|bing\.com|bing\.net)(\/|$)/i;
+const WEB_HOSTS = /^https:\/\/([a-z0-9-]+\.)*(labs\.google|flow\.google\.com|google\.com|gstatic\.com|googleusercontent\.com|pinterest\.[a-z.]+|pinimg\.com|bing\.com|bing\.net|chatgpt\.com|openai\.com|oaistatic\.com|oaiusercontent\.com|claude\.ai|anthropic\.com|claudeusercontent\.com)(\/|$)/i;
 ipcMain.handle("web:target", (e, projectId) => { webTarget = { wc: e.sender, projectId }; return true; });
 ipcMain.handle("flow:open", (e, projectId) => { webTarget = { wc: e.sender, projectId }; return true; });
 function sendImage(file, name) { if (webTarget && !webTarget.wc.isDestroyed()) webTarget.wc.send("flow:image", { url: dataUrl(file), name }); }
 function setupWebPartitions() {
   const ua = session.defaultSession.getUserAgent().replace(/\s*(Electron|turon-gold)\/\S+/gi, "");
-  for (const part of ["persist:flow", "persist:web"]) {
+  for (const part of ["persist:flow", "persist:web", "persist:ai"]) {
     const ses = session.fromPartition(part);
     ses.setUserAgent(ua);
     ses.on("will-download", (ev, item) => {
@@ -515,12 +515,12 @@ app.on("web-contents-created", (e, contents) => {
   // webview xavfsizligi: faqat ruxsat etilgan saytlar, node yo'q
   contents.on("will-attach-webview", (ev, prefs, params) => {
     delete prefs.preload; prefs.nodeIntegration = false; prefs.contextIsolation = true; prefs.sandbox = true;
-    if (!WEB_HOSTS.test(params.src || "") || !/^persist:(flow|web)$/.test(params.partition || "")) ev.preventDefault();
+    if (!WEB_HOSTS.test(params.src || "") || !/^persist:(flow|web|ai)$/.test(params.partition || "")) ev.preventDefault();
   });
   if (contents.getType() !== "webview") return;
   contents.setWindowOpenHandler(({ url }) => {
-    if (/accounts\.google\.com|pinterest\.[a-z.]+\/oauth|facebook\.com\/.*oauth/i.test(url)) // kirish oynasi: alohida kichik oyna, o'sha seans bilan
-      return { action: "allow", overrideBrowserWindowOptions: { width: 520, height: 700, autoHideMenuBar: true, parent: BrowserWindow.fromWebContents(contents.hostWebContents) || undefined, webPreferences: { partition: contents.session === session.fromPartition("persist:flow") ? "persist:flow" : "persist:web", contextIsolation: true, sandbox: true } } };
+    if (/accounts\.google\.com|pinterest\.[a-z.]+\/oauth|facebook\.com\/.*oauth|auth\.openai\.com|appleid\.apple\.com|login\.microsoftonline\.com/i.test(url)) // kirish oynasi: alohida kichik oyna, o'sha seans bilan
+      return { action: "allow", overrideBrowserWindowOptions: { width: 520, height: 700, autoHideMenuBar: true, parent: BrowserWindow.fromWebContents(contents.hostWebContents) || undefined, webPreferences: { partition: contents.session === session.fromPartition("persist:flow") ? "persist:flow" : contents.session === session.fromPartition("persist:ai") ? "persist:ai" : "persist:web", contextIsolation: true, sandbox: true } } };
     if (WEB_HOSTS.test(url)) contents.loadURL(url); else shell.openExternal(url);
     return { action: "deny" };
   });

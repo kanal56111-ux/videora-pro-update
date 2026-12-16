@@ -15,7 +15,54 @@ export function uzChat(text) {
   if (!s.trim() || s.startsWith("MULOQOT TILI:") || /^SYSTEM PROMPT/.test(s) || /faqat o'zbek tilida/i.test(s.slice(0, 600))) return s;
   return UZ_HEAD + s;
 }
-export function openAI(id, text) {
+// AI'dagi oxirgi javobni o'qish (ChatGPT, Claude, Gemini) — oxirgi kod bloki bo'lsa o'sha, aks holda butun javob
+const READ_ANSWER = `(() => {
+  const all = sel => { for (const s of sel) { const n = [...document.querySelectorAll(s)]; if (n.length) return n; } return []; };
+  const msgs = all(['[data-message-author-role="assistant"]', '[data-testid="assistant-message"]', '.font-claude-response', '.font-claude-message', '[data-is-streaming]', 'model-response message-content', 'message-content', 'model-response']);
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const m = msgs[i], code = [...m.querySelectorAll('pre code, pre, code-block')];
+    const txt = code.length ? code[code.length - 1].innerText : m.innerText;
+    if (txt && txt.trim().length > 2) return txt;
+  }
+  return "";
+})()`;
+let panel = null;
+export function closeAIPanel() { if (panel) { panel.remove(); panel = null; } }
+// Kompyuterda: AI dastur ichida ochiladi (o'ng tomonda katta oyna). onAnswer(text) → son/true = muvaffaqiyat, matn = xato
+export function openAIPanel(id, text, onAnswer) {
+  text = uzChat(text); copyText(text);
+  closeAIPanel();
+  const el = document.createElement("div"); el.className = "aipanel"; panel = el;
+  const urlOf = aid => { const ai = AIS.find(x => x[0] === aid) || AIS[0], q = encodeURIComponent(text); return ai[3] && q.length < 14000 ? ai[3](q) : ai[2]; };
+  el.innerHTML = `<div class="aip-card"><div class="aip-head">
+      <div class="seg sm" id="aipTabs">${AIS.map(([k, n]) => `<button data-aip="${k}" class="${k === id ? "on" : ""}"><i class="pw-dot ${k}">${n[0]}</i>${n}</button>`).join("")}</div>
+      <span class="aip-hint" id="aipHint"></span><span class="grow"></span>
+      <button class="btn sm" id="aipCopy">${icon("copy")} Promptni nusxalash</button>
+      ${onAnswer ? `<button class="btn sm gold" id="aipGet">${icon("download")} Javobni olish</button>` : ""}
+      <button class="icon-btn" id="aipX" title="Yopish">${icon("x")}</button></div>
+    <webview id="aipWv" src="${esc(urlOf(id))}" partition="persist:ai" allowpopups></webview></div>`;
+  document.body.appendChild(el);
+  const wv = el.querySelector("#aipWv"), hint = el.querySelector("#aipHint");
+  const setHint = aid => { hint.textContent = aid === "gemini" ? "Prompt nusxalandi — chatga Ctrl+V bilan qo'ying va yuboring" : "Prompt chatga yozildi — yuboring (Enter). Kerak bo'lsa Ctrl+V"; };
+  setHint(id);
+  el.onclick = async e => {
+    const tb = e.target.closest("[data-aip]");
+    if (tb) { el.querySelectorAll("[data-aip]").forEach(b => b.classList.toggle("on", b === tb)); copyText(text); wv.loadURL(urlOf(tb.dataset.aip)); setHint(tb.dataset.aip); return; }
+    if (e.target.closest("#aipX") || e.target === el) return closeAIPanel();
+    if (e.target.closest("#aipCopy")) return copyText(text);
+    if (e.target.closest("#aipGet")) {
+      let ans = "";
+      try { ans = await wv.executeJavaScript(READ_ANSWER, true); } catch {}
+      if (!ans || !ans.trim()) { try { ans = await navigator.clipboard.readText(); } catch {} }
+      if (!ans || !ans.trim()) return toast("Javob topilmadi. AI javob berib bo'lganini kuting yoki javobdagi «Copy» tugmasini bosib qayta urining.", true);
+      let r; try { r = onAnswer(cleanPasted(ans)); } catch (er) { r = er.message || String(er); }
+      if (r === true || typeof r === "number" && r > 0) { closeAIPanel(); toast(typeof r === "number" ? `${r} ta qo'llandi` : "Javob qo'llandi"); }
+      else toast(typeof r === "string" ? r : "Javobni o'qib bo'lmadi. AI yakuniy JSON'ni berganini tekshiring.", true);
+    }
+  };
+}
+export function openAI(id, text, onAnswer) {
+  if (turon.platform !== "mobile" && document.createElement("webview").constructor !== HTMLUnknownElement) return openAIPanel(id, text, onAnswer);
   text = uzChat(text);
   copyText(text);
   const ai = AIS.find(x => x[0] === id); if (!ai) return;
@@ -36,7 +83,8 @@ export async function externalAI({ title = "Tashqi AI orqali", intro = "", block
         cc.addEventListener("click", ev => {
           const p = ev.target.closest("#xaPart button"); if (p) { part = +p.dataset.p; cc.querySelectorAll("#xaPart button").forEach(b => b.classList.toggle("on", b === p)); return; }
           const a = ev.target.closest("[data-ai]"); if (!a) return;
-          if (a.dataset.ai === "copy") copyText(uzChat(blocks[part].text)); else openAI(a.dataset.ai, blocks[part].text);
+          if (a.dataset.ai === "copy") copyText(uzChat(blocks[part].text));
+          else openAI(a.dataset.ai, blocks[part].text, ans => { const r = apply(ans); if ((r === true || typeof r === "number" && r > 0) && (!done || done())) cc.querySelector('[data-mv="cancel"]')?.click(); return r; });
         });
         const ta = cc.querySelector("#xaIn");
         ta.addEventListener("paste", () => setTimeout(() => {

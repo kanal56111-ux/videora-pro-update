@@ -331,3 +331,18 @@ html.mobile .topbar .brand img { height: 40px; }
 .nf-grid.shorts .nf-art .soon { left: 6px; top: 8px; font-size: 11px; padding: 3px 8px; }
 @media (max-width: 1100px) { .nf-grid.shorts { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; } }
 @media (max-width: 860px) { .nf-grid.shorts { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px; } .nf-grid.shorts .nf-foot b { font-size: 13px; } }
+
+/* ---------- AI (ChatGPT / Claude / Gemini) dastur ichida ---------- */
+.aipanel { position: fixed; inset: 0; z-index: 200; background: rgba(5,2,15,.55); display: flex; justify-content: flex-end; }
+.aip-card { width: min(1100px, 94vw); height: 100%; display: flex; flex-direction: column; background: var(--side); border-left: 1px solid var(--line); box-shadow: -20px 0 50px rgba(0,0,0,.5); }
+.aip-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.aip-head .seg button { display: inline-flex; align-items: center; gap: 6px; }
+.aip-head .pw-dot { width: 20px; height: 20px; font-size: 11px; }
+.pw-dot.chatgpt { background: #10a37f; } .pw-dot.claude { background: #d97757; } .pw-dot.gemini { background: linear-gradient(135deg, #4285f4, #9b72cb); }
+.aip-hint { color: var(--muted); font-size: 13px; }
+.aip-card webview { flex: 1; width: 100%; background: #fff; }
+.gen-or { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 640px; margin: 14px auto 10px; color: var(--faint); font-size: 13px; }
+.gen-or::before, .gen-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+#aiApps { width: 100%; max-width: 640px; margin: 0 auto; }
+#aiApps .pw-ais { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+@media (max-width: 860px) { #aiApps .pw-ais { grid-template-columns: repeat(2, 1fr); } }
