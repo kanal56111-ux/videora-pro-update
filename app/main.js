@@ -515,6 +515,23 @@ function setupWebPartitions() {
   for (const part of ["persist:flow", "persist:web", "persist:ai"]) {
     const ses = session.fromPartition(part);
     ses.setUserAgent(ua);
+    if (part === "persist:ai") ses.setPreloads([path.join(__dirname, "ua-preload.js")]);
+    // Google saytlari (AI Studio) oynani «Client Hints» bo'yicha tekshiradi: Electron'da u yerda «Google Chrome» yo'q,
+    // shuning uchun AI Studio ovoz yaratishni «permission denied» bilan rad etardi. Oddiy Chrome yuboradigan qiymatlar beriladi.
+    const major = (process.versions.chrome || "130").split(".")[0], full = process.versions.chrome || major + ".0.0.0";
+    const brands = `"Google Chrome";v="${major}", "Chromium";v="${major}", "Not/A)Brand";v="24"`;
+    const fullList = `"Google Chrome";v="${full}", "Chromium";v="${full}", "Not/A)Brand";v="24.0.0.0"`;
+    ses.webRequest.onBeforeSendHeaders({ urls: ["https://*.google.com/*", "https://*.googleapis.com/*", "https://*.gstatic.com/*", "https://*.googleusercontent.com/*"] }, (d, cb) => {
+      const h = d.requestHeaders;
+      for (const k of Object.keys(h)) {
+        const lk = k.toLowerCase();
+        if (lk === "sec-ch-ua") h[k] = brands;
+        else if (lk === "sec-ch-ua-full-version-list") h[k] = fullList;
+        else if (lk === "user-agent") h[k] = ua;
+      }
+      if (!Object.keys(h).some(k => k.toLowerCase() === "sec-ch-ua")) h["sec-ch-ua"] = brands;
+      cb({ requestHeaders: h });
+    });
     ses.on("will-download", (ev, item) => {
       const name = item.getFilename();
       // AI Studio / ElevenLabs'dan yuklab olingan ovoz — loyihaga saqlanib, ovoz bo'limiga yuboriladi

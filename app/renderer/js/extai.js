@@ -199,7 +199,7 @@ export function openVoicePanel(id, text, projectId, onFiles) {
   const stopAll = () => { try { off?.(); } catch {} if (watching) { try { turon.flow.stopDownloads?.(); } catch {} watching = false; } };
   const done = files => { stopAll(); closeAIPanel(); onFiles(files); };
   try { off = turon.flow.onAudio?.(d => { st.textContent = "Ovoz olindi: " + d.name; done([d]); }); } catch {}
-  // Google AI Studio dastur ichidagi oynada ovoz yaratmaydi (Google «permission denied» qaytaradi) — shuning uchun
+  // AI Studio dastur ichida ochiladi (main.js Google saytlariga Chrome «Client Hints» yuboradi). Ishlamasa — «Brauzerda ochish»:
   // u oddiy brauzerda ochiladi, «Yuklanmalar» papkasi kuzatiladi va yuklab olingan ovoz o'zi qo'yiladi.
   const external = async k => {
     let ok = true; try { ok = await (turon.shell.browser || turon.shell.open)(site(k)[2]); } catch { ok = false; } copyText(text);
@@ -210,11 +210,12 @@ export function openVoicePanel(id, text, projectId, onFiles) {
       <ol><li>Matn nusxalangan — saytdagi matn maydoniga Ctrl+V bilan qo'ying</li><li>Ovoz yarating va yuklab oling (Download)</li><li>${watching ? "Yuklab olingan ovoz shu yerga <b>o'zi tushadi</b>" : "Yuklab olgan faylingizni chapdagi «Ovozni qo'yish» bilan tanlang"}</li></ol>
       <button class="btn" data-reopen="1">${icon("ext")} Qayta ochish</button>${watching ? `<p class="aip-st"><span class="spin"></span> «Yuklanmalar» papkasi kuzatilmoqda…</p>` : ""}</div>`;
   };
+  const stopWatch = () => { if (watching) { try { turon.flow.stopDownloads?.(); } catch {} watching = false; } };
   const inside = k => {
-    hint.textContent = "Matnni qo'ying → ovoz yarating → «Download»";
+    hint.textContent = k === "aistudio" ? "Matnni qo'ying → Run → yuklab olish. Ishlamasa — «Brauzerda ochish»" : "Matnni qo'ying → ovoz yarating → «Download»";
     body.innerHTML = `<webview id="aipWv" src="${esc(site(k)[2])}" partition="persist:ai" allowpopups></webview>`;
   };
-  const show = k => { cur = k; el.querySelectorAll("[data-vps]").forEach(b => b.classList.toggle("on", b.dataset.vps === k)); copyText(text); if (k === "aistudio") external(k); else inside(k); };
+  const show = k => { cur = k; el.querySelectorAll("[data-vps]").forEach(b => b.classList.toggle("on", b.dataset.vps === k)); copyText(text); stopWatch(); inside(k); };
   show(id);
   el.onclick = async e => {
     const tb = e.target.closest("[data-vps]"); if (tb) return show(tb.dataset.vps);

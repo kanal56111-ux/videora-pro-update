@@ -29,6 +29,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "ua-preload.js",
       "speech.js",
       "flow-*.js",
       "flow/**",
