@@ -407,6 +407,8 @@ window.turon = {
       return { url: await saveMedia(projectId, safeName(name || "video") + ".mp4", bytes) };
     }
   },
+  // Rasmlar bazasi — hozircha faqat kompyuter versiyasida
+  baza: { add: async () => false, list: async () => [], find: async () => null, use: async () => null, remove: async () => false },
   stock: {
     search: async ({ provider, query, ratio, page = 1 }) => {
       const q = encodeURIComponent(String(query || "").slice(0, 100));

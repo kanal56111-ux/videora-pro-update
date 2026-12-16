@@ -9,7 +9,7 @@ export function renderSetup(body, state) {
   const P = state.P, tp = topicOf("quiz", P.topic);
   const counts = [5, 10, 15, 20];
   const known = LANGS.some(l => l[0] === P.settings.lang);
-  body.innerHTML = `<div class="qpage"><div class="setup-grid">
+  body.innerHTML = `<div class="qpage"><div class="setup-grid solo">
     <section class="box stack">
       <div class="field"><label>${t("Loyiha nomi")}</label><input class="input" id="sName" value="${esc(P.name)}" maxlength="80"></div>
       <div class="field"><label>${t("Savollar soni")}</label>
@@ -32,8 +32,6 @@ export function renderSetup(body, state) {
       <div class="row"><button class="switch${P.settings.hideImage ? " on" : ""}" id="sHide"></button><span>Rasm javob chiqquncha yopiq tursin <span class="faint">(masalan, "Logoni top" uchun)</span></span></div>
       <p class="faint" style="margin:0">Boshidagi huk matnini keyingi qadamda AI har bir video uchun alohida yozib beradi.</p>
     </section>
-    <aside class="setup-side"><div class="setup-cover" style="background-image:url('${cover(tp?.cover || "template-quiz")}')"></div>
-      <div class="box"><b>${esc(tp?.name || "Quiz")}</b><p class="muted" style="margin:6px 0 0">Mavzu: ${esc(tp?.brief || "")}.</p></div></aside>
   </div></div>${footer(null, "questions")}`;
   const seg = (id, fn) => { $(id).onclick = e => { const b = e.target.closest("button"); if (!b) return; $$(id + " button").forEach(x => x.classList.toggle("on", x === b)); fn(b.dataset.v); state.save(); }; };
   seg("#sCount", v => { P.settings.count = +v; $("#sCountOther").value = ""; });

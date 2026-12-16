@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld("turon", {
     text: opts => call("ai:text", opts), image: opts => call("ai:image", opts), findLogo: opts => call("ai:findLogo", opts), describe: opts => call("ai:describe", opts), video: opts => call("ai:video", opts)
   },
   stock: { search: opts => call("stock:search", opts) },
+  baza: { add: (url, name) => call("baza:add", url, name), list: () => call("baza:list"), find: (projectId, name) => call("baza:find", projectId, name), use: (projectId, file) => call("baza:use", projectId, file), remove: file => call("baza:remove", file) },
   flow: {
     open: projectId => call("flow:open", projectId),
     target: projectId => call("web:target", projectId),

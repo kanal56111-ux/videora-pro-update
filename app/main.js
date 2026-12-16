@@ -35,6 +35,7 @@ const FFMPEG_NAME = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
 const FFMPEG = app.isPackaged ? path.join(process.resourcesPath, "bin", FFMPEG_NAME) : path.join(__dirname, "bin", FFMPEG_NAME);
 const DATA = () => app.getPath("userData");
 const PROJECTS = () => path.join(DATA(), "projects");
+const BAZA = () => path.join(DATA(), "baza");   // rasmlar bazasi: savolga qo'yilgan rasmlar javob nomi bilan
 
 function inside(root, rel) {
   const full = path.normalize(path.join(root, decodeURIComponent(rel)));
@@ -47,6 +48,7 @@ function fileFor(urlPath) {
   if (head === "ui") return inside(UI, rel);
   if (head === "assets") return inside(ASSETS, rel);
   if (head === "data") return inside(PROJECTS(), rel);
+  if (head === "baza") return inside(BAZA(), rel);
   return null;
 }
 const dataUrl = file => "app://turon/data/" + path.relative(PROJECTS(), file).split(path.sep).map(encodeURIComponent).join("/");
@@ -509,6 +511,21 @@ let webTarget = null;
 const WEB_HOSTS = /^https:\/\/([a-z0-9-]+\.)*(labs\.google|flow\.google\.com|google\.com|gstatic\.com|googleusercontent\.com|pinterest\.[a-z.]+|pinimg\.com|bing\.com|bing\.net|chatgpt\.com|openai\.com|oaistatic\.com|oaiusercontent\.com|claude\.ai|anthropic\.com|claudeusercontent\.com|elevenlabs\.io)(\/|$)/i;
 ipcMain.handle("web:target", (e, projectId) => { webTarget = { wc: e.sender, projectId }; return true; });
 ipcMain.handle("flow:open", (e, projectId) => { webTarget = { wc: e.sender, projectId }; return true; });
+// Zip ichidagi rasmlarni ochish (markaziy katalog bo'yicha; stored/deflate)
+function unzipImages(buf) {
+  const zlib = require("node:zlib"), out = [];
+  let e = buf.length - 22; while (e >= 0 && buf.readUInt32LE(e) !== 0x06054b50) e--;
+  if (e < 0) return out;
+  let p = buf.readUInt32LE(e + 16); const n = buf.readUInt16LE(e + 10);
+  for (let k = 0; k < n && buf.readUInt32LE(p) === 0x02014b50; k++) {
+    const method = buf.readUInt16LE(p + 10), csize = buf.readUInt32LE(p + 20), nl = buf.readUInt16LE(p + 28), xl = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32), lo = buf.readUInt32LE(p + 42);
+    const name = buf.slice(p + 46, p + 46 + nl).toString("utf8"); p += 46 + nl + xl + cl;
+    if (!/\.(png|jpe?g|webp)$/i.test(name) || name.endsWith("/")) continue;
+    const ds = lo + 30 + buf.readUInt16LE(lo + 26) + buf.readUInt16LE(lo + 28), raw = buf.slice(ds, ds + csize);
+    try { out.push({ name: path.basename(name), data: method === 0 ? raw : zlib.inflateRawSync(raw) }); } catch {}
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+}
 function sendImage(file, name) { if (webTarget && !webTarget.wc.isDestroyed()) webTarget.wc.send("flow:image", { url: dataUrl(file), name }); }
 function setupWebPartitions() {
   // Oddiy Chrome bilan bir xil brauzer nomi (dastur nomi va Electron yozilmaydi; Chrome kabi versiya qisqartirilgan)
@@ -542,6 +559,16 @@ function setupWebPartitions() {
           item.setSavePath(dest);
           item.once("done", (_, st) => { if (st === "completed" && webTarget && !webTarget.wc.isDestroyed()) webTarget.wc.send("web:audio", { url: dataUrl(dest), name }); });
         }).catch(() => item.cancel());
+        return;
+      }
+      // Flow'da «hammasini yuklab olish» — zip: ichidagi rasmlar ochilib, har biri alohida savolga yuboriladi
+      if (webTarget && /\.zip$/i.test(name)) {
+        const tmp = path.join(app.getPath("temp"), "vp-" + Date.now() + ".zip"); item.setSavePath(tmp);
+        item.once("done", async (_, st) => {
+          if (st !== "completed") return;
+          try { for (const f of unzipImages(await fsp.readFile(tmp))) { const dest = await mediaPath(webTarget.projectId, safeName(f.name)); await fsp.writeFile(dest, f.data); sendImage(dest, f.name); } } catch {}
+          fsp.rm(tmp, { force: true }).catch(() => {});
+        });
         return;
       }
       if (!webTarget || !/\.(png|jpe?g|webp)$/i.test(name)) return;
@@ -893,7 +920,8 @@ ipcMain.handle("projects:list", async () => {
   await fsp.mkdir(PROJECTS(), { recursive: true });
   const out = [];
   for (const d of await fsp.readdir(PROJECTS(), { withFileTypes: true })) {
-    if (!d.isDirectory()) continue;
+    if (!d.isDirectory() || d.name.startsWith(".")) continue;
+    if (fs.existsSync(path.join(PROJECTS(), d.name, ".deleted"))) { purgeProject(d.name); continue; }
     const p = await readJson(path.join(PROJECTS(), d.name, "project.json"), null);
     if (p) out.push({ id: p.id, name: p.name, template: p.template, topic: p.topic, cover: (p.questions || []).find(q => q.image)?.image || (p.scenes || []).flatMap(s => s.lines || []).find(l => l.image)?.image || (p.items || []).find(x => x.image)?.image || null, updated: p.updated, step: p.step });
   }
@@ -911,10 +939,54 @@ ipcMain.handle("projects:save", async (e, project) => {
   await writeJson(path.join(PROJECTS(), id, "project.json"), project);
   return project.updated;
 });
+// Loyihani butunlay o'chirish: papka (project.json, rasmlar, ovozlar) diskdan o'chiriladi.
+// Windows'da fayl band bo'lsa (ovoz/rasm ochiq) — qayta urinadi; baribir bo'lmasa, loyiha darhol ro'yxatdan yo'qoladi
+// (.deleted belgisi), papka esa keyingi safar o'chiriladi.
+async function purgeProject(name) {
+  const dir = path.join(PROJECTS(), name);
+  try { await fsp.rm(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }); return true; } catch { return false; }
+}
 ipcMain.handle("projects:delete", async (e, id) => {
   id = safeId(id); if (!id) return false;
-  await fsp.rm(path.join(PROJECTS(), id), { recursive: true, force: true });
+  const dir = path.join(PROJECTS(), id);
+  if (await purgeProject(id)) return true;
+  try { await fsp.writeFile(path.join(dir, ".deleted"), String(Date.now())); await fsp.rm(path.join(dir, "project.json"), { force: true }); } catch {}
   return true;
+});
+
+/* ---------------- rasmlar bazasi ----------------
+   Savolga rasm qo'yilganda u to'g'ri javob nomi bilan bazaga ko'chiriladi (loyiha o'chsa ham qoladi).
+   Keyin shu nom yozilgan savolga rasm bazadan o'zi qo'yiladi. */
+const bazaKey = n => String(n || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, "");
+const bazaIndex = async () => readJson(path.join(BAZA(), "index.json"), []);
+const bazaSave = list => writeJson(path.join(BAZA(), "index.json"), list);
+const bazaOut = e => ({ name: e.name, key: e.key, file: e.file, t: e.t, url: "app://turon/baza/" + encodeURIComponent(e.file) });
+async function bazaCopy(projectId, e) {
+  const src = path.join(BAZA(), e.file); if (!fs.existsSync(src)) return null;
+  const dest = await mediaPath(projectId, safeName(e.file)); await fsp.copyFile(src, dest); return { url: dataUrl(dest) };
+}
+ipcMain.handle("baza:add", async (e, url, name) => {
+  const key = bazaKey(name); if (!key) return false;
+  const src = fromDataUrl(url); if (!src || !fs.existsSync(src)) return false;
+  const buf = await fsp.readFile(src), hash = crypto.createHash("sha1").update(buf).digest("hex");
+  const list = await bazaIndex();
+  if (list.some(x => x.hash === hash && x.key === key)) return true;
+  await fsp.mkdir(BAZA(), { recursive: true });
+  const file = `${key.slice(0, 40)}-${hash.slice(0, 10)}${path.extname(src).toLowerCase() || ".png"}`;
+  await fsp.writeFile(path.join(BAZA(), file), buf);
+  list.push({ key, name: String(name).trim().slice(0, 80), file, hash, t: Date.now() });
+  await bazaSave(list); return true;
+});
+ipcMain.handle("baza:list", async () => (await bazaIndex()).filter(x => fs.existsSync(path.join(BAZA(), x.file))).sort((a, b) => b.t - a.t).map(bazaOut));
+ipcMain.handle("baza:find", async (e, projectId, name) => {
+  const key = bazaKey(name); if (!key) return null;
+  const hit = (await bazaIndex()).filter(x => x.key === key && fs.existsSync(path.join(BAZA(), x.file))).sort((a, b) => b.t - a.t)[0];
+  return hit ? bazaCopy(projectId, hit) : null;
+});
+ipcMain.handle("baza:use", async (e, projectId, file) => { const hit = (await bazaIndex()).find(x => x.file === file); return hit ? bazaCopy(projectId, hit) : null; });
+ipcMain.handle("baza:remove", async (e, file) => {
+  const list = await bazaIndex(), hit = list.find(x => x.file === file); if (!hit) return false;
+  await fsp.rm(path.join(BAZA(), hit.file), { force: true }); await bazaSave(list.filter(x => x !== hit)); return true;
 });
 
 /* ---------------- media ---------------- */

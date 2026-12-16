@@ -1,5 +1,5 @@
 // 2-qadam: Savollar — AI (Gemini/OpenAI/Claude), tashqi AI yoki qo'lda. Huk, rasmlar, logo yopish.
-import { $, $$, esc, icon, toast, errorText, copyText, modal } from "../ui.js";
+import { $, $$, esc, icon, toast, errorText, copyText, modal, paintIcons } from "../ui.js";
 import { aiButtonsHtml, openAI, uzChat, cleanPasted } from "../extai.js";
 import { topicOf, langName, langLabel, textModel, imageModel, models } from "../data.js";
 import { t } from "../i18n.js";
@@ -188,11 +188,11 @@ export function renderQuestions(body, state) {
   let busy = false, mode = P.questions.length ? "list" : "ai", target = -1;
   body.innerHTML = `<div class="qpage">
     <div class="qtools">
-      <div class="seg" id="qMode"><button data-v="ai">${icon("sparkle")} AI bilan yaratish</button><button data-v="ext">Tashqi AI (ChatGPT, DeepSeek)</button><button data-v="list">${t("Savollar")} <span class="pill" id="qCount"></span></button></div>
+      <div class="seg" id="qMode"><button data-v="ai">${icon("sparkle")} AI bilan yaratish</button><button data-v="list">${t("Savollar")} <span class="pill" id="qCount"></span></button></div>
       <div class="row wrap" id="listTools">
         <button class="btn sm ghost" id="copyPrompts">${icon("copy")} Promptlarni nusxalash</button>
         <button class="btn sm gold" id="autoFlow" title="Google Flow orqali hamma savollarning rasmlari ketma-ket o'zi yaratiladi va har biri o'z savoliga tushadi">${icon("sparkle")} Rasmlarni yaratish (Flow)</button>
-        <button class="btn sm ghost" id="openFlow" title="Google Flow dastur ichida ochiladi; yaratilgan rasmlar savollarga o'zi tushadi">${icon("sparkle")} AI bilan chizish</button>
+        <button class="btn sm ghost" id="bazaBtn" title="Saqlangan rasmlar: javob nomi bo'yicha savolga o'zi qo'yiladi">${icon("folder")} Baza</button>
         <button class="btn sm ghost" id="freeImg" title="Google hisobi va kalit kerak emas. Bepul xizmat: har 45 soniyada 1 ta rasm — rasmlar navbat bilan o'zi yaratilib, har biri o'z savoliga tushadi. Qayta bosilsa to'xtaydi.">${icon("sparkle")} Bepul rasm (ro'yxatsiz)</button>
         <div class="menu-wrap"><button class="btn sm ghost" id="uploadMenu">${icon("upload")} Rasmlarni yuklash ${icon("down")}</button>
           <div class="menu-pop" id="uploadPop" hidden><button id="bulkImg">${icon("image")} Rasmlarni belgilab tanlash</button><button id="folderImg">${icon("folder")} Butun papkani olish</button></div></div>
@@ -208,7 +208,7 @@ export function renderQuestions(body, state) {
     $$("#qMode button").forEach(b => b.classList.toggle("on", b.dataset.v === m));
     $("#listTools").style.visibility = m === "list" ? "visible" : "hidden";
     $("#qCount").textContent = P.questions.length;
-    if (m === "ai") renderAI(); else if (m === "ext") renderExt(); else renderList();
+    if (m === "ai") renderAI(); else if (m === "ext") renderExt(); else { renderList(); fillFromBaza().catch(() => {}); }
   }
   $("#qMode").onclick = e => { const b = e.target.closest("button"); if (b && !busy) setMode(b.dataset.v); };
 
@@ -325,6 +325,7 @@ export function renderQuestions(body, state) {
   async function setImage(i, url) {
     P.questions[i].image = url; P.questions[i].mask = null; state.save(); rerenderCard(i);
     if (logoMode(P)) autoLogo(i, true);
+    toBaza(i); renderSplit();
   }
   async function saveBlob(i, blob, name) {
     try { const r = await turon.media.save(P.id, name || "rasm.png", await blob.arrayBuffer()); await setImage(i, r.url); }
@@ -411,8 +412,8 @@ export function renderQuestions(body, state) {
     const c = e.target.closest(".qcard"); if (!c) return;
     const q = P.questions[+c.dataset.i];
     if (e.target.dataset.f) { q[e.target.dataset.f] = e.target.value; if (e.target.dataset.f === "q") q.vq = null; }
-    if (e.target.dataset.o) { q.o[+e.target.dataset.o] = e.target.value; q.va = null; }
-    if (e.target.dataset.a) { q.a = +e.target.dataset.a; q.va = null; c.querySelectorAll(".qopt").forEach((l, k) => l.classList.toggle("ok", k === q.a)); }
+    if (e.target.dataset.o) { q.o[+e.target.dataset.o] = e.target.value; q.va = null; if (+e.target.dataset.o === q.a) bazaSoon(+c.dataset.i); }
+    if (e.target.dataset.a) { q.a = +e.target.dataset.a; q.va = null; c.querySelectorAll(".qopt").forEach((l, k) => l.classList.toggle("ok", k === q.a)); bazaSoon(+c.dataset.i); }
     state.save();
   };
   // Bitta katakka uchta javob yozilsa («Cat B) Rabbit C) Goat»), ular A / B / C kataklariga o'zi ajratiladi.
@@ -481,7 +482,7 @@ export function renderQuestions(body, state) {
       if (!files.length) return;
       if (!multiple) return setImage(start, files[0].url);
       let i = start;
-      for (const f of files) { while (i < P.questions.length && P.questions[i].image) i++; if (i >= P.questions.length) break; P.questions[i].image = f.url; i++; }
+      for (const f of files) { while (i < P.questions.length && P.questions[i].image) i++; if (i >= P.questions.length) break; P.questions[i].image = f.url; toBaza(i); i++; }
       state.save(); renderList(); toast(files.length + " ta rasm qo'yildi");
     } catch (er) { toast(errorText(er), true); }
   }
@@ -508,8 +509,8 @@ export function renderQuestions(body, state) {
   // Panel: dastur ichida Google Flow va Pinterest
   const nextTarget = () => { let i = target >= 0 && !P.questions[target]?.image ? target : P.questions.findIndex(q => !q.image); return i < 0 ? (target >= 0 ? target : 0) : i; };
   function markTarget() { $$(".qimg.target").forEach(x => x.classList.remove("target")); pane.querySelector(`[data-img="${target}"]`)?.classList.add("target"); renderPrompts(); }
-  function placeFromPanel(url) { const i = nextTarget(); setImage(i, url); toast(`Rasm ${i + 1}-savolga qo'yildi`); target = P.questions.findIndex(q => !q.image); markTarget(); }
-  const offFlow = turon.flow.onImage(({ url }) => placeFromPanel(url));
+  function placeFromPanel(url, name) { const m = name ? matchByName(name) : -1, i = m >= 0 ? m : nextTarget(); setImage(i, url); toast(`Rasm ${i + 1}-savolga qo'yildi`); target = P.questions.findIndex(q => !q.image); markTarget(); renderSplit(); }
+  const offFlow = turon.flow.onImage(({ url, name }) => placeFromPanel(url, name));
   const offUrl = turon.flow.onImageUrl(async ({ url, fallback }) => {
     try { const r = await turon.media.fromUrl(P.id, url); placeFromPanel(r.url); }
     catch (er) { if (!fallback) return toast(errorText(er), true); try { const r = await turon.media.fromUrl(P.id, fallback); placeFromPanel(r.url); } catch (er2) { toast(errorText(er2), true); } }
@@ -564,10 +565,79 @@ export function renderQuestions(body, state) {
     };
   }
 
+  /* ---- Rasmlar bazasi ---- */
+  const ansName = q => isDetective(P) ? "" : String(q?.o?.[q.a] || "").trim();
+  function toBaza(i) { const q = P.questions[i], n = ansName(q); if (q?.image && n && /^app:\/\/turon\/data\//.test(q.image)) turon.baza?.add(q.image, n).catch(() => {}); }
+  async function fillFromBaza(only) {
+    if (!turon.baza) return 0;
+    let n = 0;
+    for (const i of (only == null ? P.questions.map((_, k) => k) : [only])) {
+      const q = P.questions[i], name = ansName(q); if (!q || q.image || !name) continue;
+      let r = null; try { r = await turon.baza.find(P.id, name); } catch {}
+      if (r?.url && !P.questions[i].image && ansName(P.questions[i]) === name) { q.image = r.url; q.mask = null; n++; rerenderCard(i); if (logoMode(P)) autoLogo(i, true); }
+    }
+    if (n) { state.save(); renderSplit(); toast(`${n} ta rasm bazadan qo'yildi`); }
+    return n;
+  }
+  let bazaT = 0;
+  const bazaSoon = i => { clearTimeout(bazaT); bazaT = setTimeout(() => fillFromBaza(i), 700); };
+  async function openBaza() {
+    let list = []; try { list = await turon.baza.list(); } catch (er) { return toast(errorText(er), true); }
+    if (!list.length) return toast("Baza hozircha bo'sh — savolga qo'yilgan rasmlar shu yerga o'zi tushadi.");
+    const i0 = target >= 0 ? target : nextTarget();
+    const grid = items => items.map(x => `<div class="bz-it" data-mv="use:${esc(x.file)}" title="${esc(x.name)}"><img src="${esc(x.url)}" alt="" loading="lazy"><b>${esc(x.name)}</b><button class="bz-del" data-bzdel="${esc(x.file)}" title="O'chirish">${icon("x")}</button></div>`).join("");
+    const v = await modal(`<h3>${icon("folder")} Baza · ${list.length}</h3><input class="input" id="bzQ" placeholder="Qidirish…" value="${esc(ansName(P.questions[i0]))}"><div class="bz-grid" id="bzGrid"></div>`,
+      [{ v: "close", l: "Yopish", cls: "ghost" }], card => {
+        card.classList.add("bz-card");
+        const draw = () => { const k = card.querySelector("#bzQ").value.trim().toLowerCase(); const it = list.filter(x => !k || x.name.toLowerCase().includes(k)); card.querySelector("#bzGrid").innerHTML = it.length ? grid(it) : `<p class="faint">Topilmadi</p>`; paintIcons?.(card); };
+        card.querySelector("#bzQ").oninput = draw; draw();
+        card.addEventListener("click", async e => { const d = e.target.closest("[data-bzdel]"); if (!d) return; e.stopPropagation(); await turon.baza.remove(d.dataset.bzdel); list = list.filter(x => x.file !== d.dataset.bzdel); draw(); }, true);
+      });
+    if (v && v.startsWith("use:")) { try { const r = await turon.baza.use(P.id, v.slice(4)); if (r?.url) { await setImage(i0, r.url); toast(`Rasm ${i0 + 1}-savolga qo'yildi`); } } catch (er) { toast(errorText(er), true); } }
+  }
+  $("#bazaBtn").onclick = openBaza;
+
+  /* ---- Rasmlarni yaratish: yarmida rasmlar ro'yxati (promptlari bilan), yarmida Google Flow ---- */
+  // Yuklab olingan rasm nomi biror promptga o'xshasa — o'sha savolga, aks holda tanlangan (yoki birinchi bo'sh) savolga
+  const words = t => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" ").filter(w => w.length > 3);
+  function matchByName(name) {
+    const nw = new Set(words(String(name || "").replace(/\.[a-z0-9]+$/i, ""))); if (nw.size < 3) return -1;
+    let best = -1, bs = 0;
+    P.questions.forEach((q, i) => { const pw = words(q.imagePrompt).slice(0, 14); const sc = pw.filter(w => nw.has(w)).length; if (sc > bs || (sc === bs && best >= 0 && P.questions[best].image && !q.image)) { bs = sc; best = i; } });
+    return bs >= 3 ? best : -1;
+  }
+  function renderSplit() {
+    const box = document.querySelector(".fs-list"); if (!box) return;
+    box.innerHTML = P.questions.map((q, i) => `<div class="fs-it${i === target ? " on" : ""}${q.image ? " done" : ""}" data-fsq="${i}">
+      <div class="fs-th">${q.image ? `<img src="${esc(q.image)}" alt="">` : `<span>${i + 1}</span>`}</div>
+      <div class="fs-tx"><b>${i + 1}-rasm${q.image ? ` <i>${icon("check")}</i>` : ""}</b><p>${esc(q.imagePrompt || q.q)}</p></div>
+      <button class="btn sm" data-fscopy="${i}">${icon("copy")} Nusxalash</button></div>`).join("");
+    paintIcons?.(box);
+  }
+  function closeSplit() { document.querySelector(".flowsplit")?.remove(); }
+  async function openSplit() {
+    if (!P.questions.length) return toast("Avval savollarni yarating.", true);
+    if (turon.platform === "mobile") return mobilePanel("flow");
+    await turon.flow.target(P.id);
+    closePanel(); closeSplit();
+    if (target < 0 || P.questions[target]?.image) { target = nextTarget(); markTarget(); }
+    const el = document.createElement("div"); el.className = "flowsplit";
+    el.innerHTML = `<section class="fs-left"><div class="fs-head"><h3>Rasmlar · ${P.questions.length}</h3><span class="grow"></span>
+        <button class="btn sm" data-fsall>${icon("copy")} Hammasini nusxalash</button><button class="icon-btn" data-fsx title="Yopish">${icon("x")}</button></div>
+      <div class="fs-list"></div></section>
+      <section class="fs-right"><webview src="https://labs.google/fx/tools/flow" partition="persist:flow" allowpopups></webview></section>`;
+    document.body.appendChild(el); paintIcons?.(el); renderSplit();
+    el.onclick = e => {
+      if (e.target.closest("[data-fsx]")) return closeSplit();
+      if (e.target.closest("[data-fsall]")) return copyText(P.questions.map((q, i) => `${i + 1}. ${q.imagePrompt || q.q}`).join("\n\n"));
+      const c = e.target.closest("[data-fscopy]"); if (c) { target = +c.dataset.fscopy; markTarget(); renderSplit(); return copyText(P.questions[target].imagePrompt || P.questions[target].q); }
+      const it = e.target.closest("[data-fsq]"); if (it) { target = +it.dataset.fsq; markTarget(); renderSplit(); }
+    };
+  }
+
   $("#addQ").onclick = () => { P.questions.push(blank()); state.save(); renderList(); pane.querySelector(".qcard:last-child input[data-f=q]")?.focus(); };
   $("#bulkImg").onclick = () => pickImages(0, true);
   $("#copyPrompts").onclick = () => copyText(P.questions.map((q, i) => `${i + 1}. ${q.imagePrompt}`).join("\n\n"));
-  $("#openFlow").onclick = () => openPanel("flow");
   // Rasmlarni avtomatik yaratish — Stickman bo'limidagi Flow (kengaytma) oynasi bilan bir xil
   const flowProject = () => ({ id: P.id, name: P.name, topic: P.topic, aspect: P.settings?.ratio || "16:9" });
   const flowLines = () => P.questions.map((q, i) => ({ idx: i, ln: {
@@ -582,7 +652,7 @@ export function renderQuestions(body, state) {
     openFlowDialog({ project: flowProject(), allLines: flowLines, save: () => state.save(),
       onUpdateFrame: (idx, url) => { if (P.questions[idx]) setImage(idx, url); } });
   }
-  $("#autoFlow").onclick = openAutoFlow;
+  $("#autoFlow").onclick = openSplit;
   // Bepul rasm (ro'yxatsiz): rasmi yo'q savollar uchun navbat bilan
   let freeRun = null;
   $("#freeImg").onclick = async () => {
@@ -608,14 +678,14 @@ export function renderQuestions(body, state) {
       // Fayl raqami savol raqamiga mos kelsa — o'sha savolga, aks holda ketma-ket
       const byNum = files.every(f => f.n >= 1 && f.n <= P.questions.length) && new Set(files.map(f => f.n)).size === files.length;
       let k = 0;
-      files.forEach(f => { const i = byNum ? f.n - 1 : k++; if (i < P.questions.length) { P.questions[i].image = f.url; P.questions[i].mask = null; } });
+      files.forEach(f => { const i = byNum ? f.n - 1 : k++; if (i < P.questions.length) { P.questions[i].image = f.url; P.questions[i].mask = null; toBaza(i); } });
       state.save(); renderList(); toast(`${Math.min(files.length, P.questions.length)} ta rasm qo'yildi`);
     } catch (er) { toast(errorText(er), true); }
   };
 
   bindFooter(body, state, () => questionsReady(P) ? null : P.questions.length ? "Barcha savollar va 3 ta variantni to'ldiring." : "Avval savollarni yarating.");
   setMode(mode);
-  return () => { document.removeEventListener("paste", onPaste); document.removeEventListener("click", closeMenu); offFlow(); offUrl(); closePanel(); };
+  return () => { document.removeEventListener("paste", onPaste); document.removeEventListener("click", closeMenu); offFlow(); offUrl(); closePanel(); closeSplit(); clearTimeout(bazaT); };
 }
 
 // «Cat B) Rabbit C) Goat» yoki «A) Cat B) Rabbit C) Goat» → ["Cat","Rabbit","Goat"]. Belgisiz bosh qism shu katakka

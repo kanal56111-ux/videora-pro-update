@@ -375,3 +375,30 @@ html.mobile .topbar .brand img { height: 40px; }
 .qopt.ok b { color: rgba(255,255,255,.85); }
 .qopt.ok .input { color: #fff; font-weight: 600; }
 .qopt.ok input[type=radio] { accent-color: #fff; }
+.setup-grid.solo { grid-template-columns: minmax(0, 1fr); max-width: 860px; }
+/* Rasmlar bazasi */
+.bz-card { width: min(900px, 92vw); }
+.bz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; max-height: 58vh; overflow: auto; margin-top: 12px; padding: 2px; }
+.bz-it { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: var(--bg); cursor: pointer; }
+.bz-it:hover { border-color: #a78bfa; }
+.bz-it img { width: 100%; aspect-ratio: 16/10; object-fit: cover; display: block; }
+.bz-it b { display: block; padding: 6px 8px; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bz-del { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; display: grid; place-items: center; opacity: 0; }
+.bz-it:hover .bz-del { opacity: 1; }
+.bz-del svg { width: 14px; height: 14px; }
+/* Rasmlarni yaratish: yarmi ro'yxat, yarmi Google Flow */
+.flowsplit { position: fixed; left: 0; right: 0; top: 58px; bottom: 0; z-index: 40; display: grid; grid-template-columns: 1fr 1fr; background: var(--bg); }
+.fs-left { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
+.fs-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.fs-head h3 { margin: 0; font-size: 17px; }
+.fs-head .grow { flex: 1; }
+.fs-list { flex: 1; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.fs-it { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
+.fs-it.on { border-color: #a78bfa; box-shadow: 0 0 0 1px #a78bfa inset; }
+.fs-it.done { opacity: .78; }
+.fs-th { width: 96px; height: 60px; border-radius: 8px; overflow: hidden; background: var(--bg); display: grid; place-items: center; font-weight: 800; font-size: 22px; color: var(--faint); }
+.fs-th img { width: 100%; height: 100%; object-fit: cover; }
+.fs-tx b { font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.fs-tx b i { color: #34d399; display: inline-flex; } .fs-tx b i svg { width: 16px; height: 16px; }
+.fs-tx p { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.fs-right { display: flex; min-height: 0; } .fs-right webview { flex: 1; background: #fff; }

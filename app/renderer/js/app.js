@@ -72,7 +72,7 @@ const FORMATS = {
     { id: "comparison", name: "Comparison", img: "long-comparison", go: ["topics", "comparison"] },
     { id: "monster", name: "Monster", img: "long-monster", go: ["topic", "monster", "creatures"], wide: true },
     { id: "stories", name: "Hikoyalar", img: "long-stories", go: ["topics", "stories"], wide: true }
-  ], feat: { name: "Bayroqni top", img: "long-quiz", tpl: "quiz", topic: "flag" } },
+  ] },
   shorts: { title: "Shorts videolar", ratio: "9:16", size: "9:16 · 1080 × 1920", ic: "phone", items: [
     { id: "quiz", name: "Quiz", img: "sh-quiz", go: ["topics", "quiz"] },
     { id: "stickman", name: "Stickman", img: "sh-stickman", go: ["topics", "stickman"] },
@@ -94,7 +94,7 @@ function formatPage(kind = "long") {
   view.innerHTML = `<div class="page pro ${kind}">
     <div class="pro-head"><button class="back-sq" data-go="home">${icon("arrowL")}</button><span class="vbar"></span><h1>${F.title}</h1><span class="chip big">${icon(F.ic)} ${F.size}</span></div>
     <div class="nf-wrap"><div class="nf-grid ${kind}">${F.items.map(card).join("")}</div>
-      <div class="nf-feat"><button class="nf-feat-art" data-feat="1"><img src="${UI(F.feat.img)}" alt=""></button><b>${esc(F.feat.name)}</b><button class="btn gold" data-feat="1">${icon("plus")} Loyiha yaratish</button></div></div>
+      ${F.feat ? `<div class="nf-feat"><button class="nf-feat-art" data-feat="1"><img src="${UI(F.feat.img)}" alt=""></button><b>${esc(F.feat.name)}</b><button class="btn gold" data-feat="1">${icon("plus")} Loyiha yaratish</button></div>` : ""}</div>
   </div>`;
   const open = id => {
     const x = F.items.find(i => i.id === id); if (!x) return;
@@ -108,7 +108,7 @@ function formatPage(kind = "long") {
     if (st) { const k = kind + ":" + st.dataset.star, s = favs(); s.has(k) ? s.delete(k) : s.add(k); st.classList.toggle("on", s.has(k)); try { app.settings = await turon.settings.set({ favFormats: [...s] }); } catch {} return; }
     if (dm) { const x = F.items.find(i => i.id === dm.dataset.demo); return demoBox(x, kind, () => open(x.id)); }
     if (op) return open(op.dataset.open);
-    if (ft) return startTopic(F.feat.tpl, F.feat.topic);
+    if (ft && F.feat) return startTopic(F.feat.tpl, F.feat.topic);
   };
   app.cleanup = () => { view.onclick = null; };
 }
@@ -247,7 +247,7 @@ async function renderProjectCards(box, limit) {
     if (box._sel) { const c = e.target.closest("[data-pid]"); if (c) { const id = c.dataset.pid; box._sel.has(id) ? box._sel.delete(id) : box._sel.add(id); box._onSel?.(); } return; }
     if (o) openProject(o.dataset.open);
     if (d && await confirmBox("Loyihani o'chirish", "Loyiha va uning barcha fayllari o'chiriladi. Buni qaytarib bo'lmaydi.", t("O'chirish"), true)) {
-      await turon.projects.remove(d.dataset.del); navigate(app.route);
+      try { await turon.projects.remove(d.dataset.del); } catch (er) { toast(errorText(er), true); } navigate(app.route);
     }
   };
 }
