@@ -64,11 +64,11 @@ const AUTO_TR = ["fade", "fadeblack", "blurfade", "zoomin", "lightleak", "slideL
 export const transFor = (L, k) => { const v = L.transAt?.[k] ?? L.trans; return v === "auto" ? AUTO_TR[(k * 7 + 3) % AUTO_TR.length] : v; };
 
 /* ---------------- javob variantlari dizaynlari ---------------- */
-export const OPT_STYLES = [["plain", "Oddiy"], ["gloss", "Yaltiroq"], ["candy", "Rangli"], ["dark", "Qora-oltin"], ["sticker", "Stiker"], ["grad", "Gradient"], ["neon", "Neon"], ["outline", "Ramka"]];
+export const OPT_STYLES = [["plain", "Oddiy"], ["gloss", "Yaltiroq"], ["candy", "Rangli"], ["dark", "Lyuks"], ["sticker", "Shisha"], ["grad", "Royal 3D"], ["neon", "Neon"], ["outline", "Ramka"]];
 const OPT_C = ["#E53935", "#1E88E5", "#FB8C00", "#43A047"];
 const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = c => Math.max(0, Math.min(255, Math.round(c + (k > 0 ? (255 - c) * k : c * k)))); return "#" + [n >> 16 & 255, n >> 8 & 255, n & 255].map(f).map(x => x.toString(16).padStart(2, "0")).join(""); };
 export function drawOption(g, st, i, text, x, y, w, h, win, fam, v) {
-  const R = st === "sticker" ? 18 : st === "dark" ? 16 : h / 2 > 40 ? 40 : h / 2, oc = OPT_C[i % 4];
+  const R = st === "dark" ? 22 : h / 2 > 40 ? 40 : h / 2, oc = OPT_C[i % 4];
   const cr = h * .32, cx = x + 22 + cr, cy = y + h / 2;
   let txtCol = "#1b1340", letBg = "#7c5cff", letCol = "#fff", upper = false;
   g.save();
@@ -88,20 +88,34 @@ export function drawOption(g, st, i, text, x, y, w, h, win, fam, v) {
     rr(g, x, y, w, h, R); g.lineWidth = 5; g.strokeStyle = "rgba(255,255,255,.85)"; g.stroke();
     rr(g, x + 12, y + 6, w - 24, h * .38, R * .8); g.fillStyle = "rgba(255,255,255,.25)"; g.fill();
     txtCol = "#fff"; letBg = "#fff"; letCol = oc; upper = true;
-  } else if (st === "dark") {
-    let gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, "#1d2340"); gr.addColorStop(1, "#0b0f22");
-    g.shadowColor = "rgba(0,0,0,.5)"; g.shadowBlur = 14; g.shadowOffsetY = 6; rr(g, x, y, w, h, R); g.fillStyle = gr; g.fill(); g.shadowColor = "transparent";
-    rr(g, x, y, w, h, R); g.lineWidth = 4; g.strokeStyle = "#E7C35A"; g.stroke();
-    txtCol = "#FFFFFF"; letBg = "#E7C35A"; letCol = "#1d2340"; upper = true;
-  } else if (st === "sticker") {
-    g.translate(x + w / 2, cy); g.rotate((i % 2 ? 1 : -1) * 0.012); g.translate(-(x + w / 2), -cy);
-    rr(g, x + 6, y + 8, w, h, R); g.fillStyle = "#111"; g.fill();
-    rr(g, x, y, w, h, R); g.fillStyle = "#FFFDF5"; g.fill(); g.lineWidth = 6; g.strokeStyle = "#111"; g.stroke();
-    txtCol = "#111"; letBg = "#FFD60A"; letCol = "#111"; upper = true;
-  } else if (st === "grad") {
-    let gr = g.createLinearGradient(x, 0, x + w, 0); gr.addColorStop(0, "#7B2FF7"); gr.addColorStop(1, "#F107A3");
-    g.shadowColor = "rgba(0,0,0,.35)"; g.shadowOffsetY = 8; rr(g, x, y, w, h, R); g.fillStyle = gr; g.fill(); g.shadowColor = "transparent";
-    txtCol = "#fff"; letBg = "rgba(255,255,255,.95)"; letCol = "#7B2FF7"; upper = true;
+  } else if (st === "dark") {   // Lyuks: qora-ko'k, oltin bevel ramka, yaltiroq
+    g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = 22; g.shadowOffsetY = 10;
+    const gold = g.createLinearGradient(0, y, 0, y + h); gold.addColorStop(0, "#FFF1B8"); gold.addColorStop(.35, "#E9C46A"); gold.addColorStop(.7, "#A97C1F"); gold.addColorStop(1, "#F5D77A");
+    rr(g, x - 4, y - 4, w + 8, h + 8, R + 4); g.fillStyle = gold; g.fill(); g.shadowColor = "transparent";
+    const bg = g.createLinearGradient(0, y, 0, y + h); bg.addColorStop(0, "#232a4d"); bg.addColorStop(.5, "#111633"); bg.addColorStop(1, "#070a1c");
+    rr(g, x + 2, y + 2, w - 4, h - 4, R); g.fillStyle = bg; g.fill();
+    const sh = g.createLinearGradient(0, y, 0, y + h * .5); sh.addColorStop(0, "rgba(255,255,255,.22)"); sh.addColorStop(1, "rgba(255,255,255,0)");
+    rr(g, x + 8, y + 6, w - 16, h * .45, R * .8); g.fillStyle = sh; g.fill();
+    g.fillStyle = "rgba(233,196,106,.55)"; g.fillRect(x + R, y + h - 7, w - 2 * R, 2);
+    txtCol = "#FFFFFF"; letBg = "gold"; letCol = "#1a1430"; upper = true;
+  } else if (st === "sticker") {   // Shisha: shaffof oyna, oq yorqin chegara, rangli marvarid harf
+    g.shadowColor = "rgba(0,0,0,.35)"; g.shadowBlur = 24; g.shadowOffsetY = 10;
+    const gl = g.createLinearGradient(0, y, 0, y + h); gl.addColorStop(0, "rgba(28,20,70,.62)"); gl.addColorStop(1, "rgba(12,8,36,.48)");
+    rr(g, x, y, w, h, R); g.fillStyle = gl; g.fill(); g.shadowColor = "transparent";
+    const bd = g.createLinearGradient(x, y, x + w, y + h); bd.addColorStop(0, "rgba(255,255,255,.95)"); bd.addColorStop(.5, "rgba(255,255,255,.35)"); bd.addColorStop(1, "rgba(255,255,255,.8)");
+    rr(g, x, y, w, h, R); g.lineWidth = 3; g.strokeStyle = bd; g.stroke();
+    rr(g, x + 10, y + 5, w - 20, h * .36, R * .7); g.fillStyle = "rgba(255,255,255,.16)"; g.fill();
+    txtCol = "#FFFFFF"; letBg = "gem"; letCol = "#fff"; upper = true;
+  } else if (st === "grad") {   // Royal 3D: har variant o'z gradientida, pastki qalin labi va yaltiroq
+    const GR = [["#8E2DE2", "#4A00E0"], ["#FF416C", "#FF4B2B"], ["#00B09B", "#0F9B0F"], ["#F7971E", "#E65C00"]][i % 4];
+    g.shadowColor = "rgba(0,0,0,.4)"; g.shadowBlur = 14; g.shadowOffsetY = 8;
+    rr(g, x, y + 8, w, h, R); g.fillStyle = shade(GR[1], -.35); g.fill(); g.shadowColor = "transparent";
+    const gg = g.createLinearGradient(x, y, x + w, y + h); gg.addColorStop(0, GR[0]); gg.addColorStop(1, GR[1]);
+    rr(g, x, y, w, h, R); g.fillStyle = gg; g.fill();
+    const sh = g.createLinearGradient(0, y, 0, y + h * .55); sh.addColorStop(0, "rgba(255,255,255,.45)"); sh.addColorStop(1, "rgba(255,255,255,0)");
+    rr(g, x + 10, y + 5, w - 20, h * .42, R * .8); g.fillStyle = sh; g.fill();
+    rr(g, x, y, w, h, R); g.lineWidth = 3; g.strokeStyle = "rgba(255,255,255,.55)"; g.stroke();
+    txtCol = "#fff"; letBg = "#fff"; letCol = GR[1]; upper = true;
   } else {
     const fill = st === "neon" ? "rgba(10,0,30,.65)" : st === "outline" ? "rgba(255,255,255,.06)" : "#ffffff";
     g.shadowColor = st === "neon" ? "#29f0ff" : "rgba(0,0,0,.3)"; g.shadowBlur = st === "neon" ? 28 : 0; g.shadowOffsetY = st === "neon" ? 0 : 8;
@@ -111,15 +125,19 @@ export function drawOption(g, st, i, text, x, y, w, h, win, fam, v) {
   // harf doirasi
   g.shadowColor = "transparent";
   if (!win && (st === "gloss" || st === "candy")) { g.beginPath(); g.arc(cx, cy, cr + 5, 0, Math.PI * 2); g.fillStyle = "#fff"; g.fill(); }
-  if (!win && st === "sticker") { g.beginPath(); g.arc(cx, cy, cr + 4, 0, Math.PI * 2); g.fillStyle = "#111"; g.fill(); }
   g.beginPath(); g.arc(cx, cy, cr, 0, Math.PI * 2);
-  if (!win && st === "gloss") { const rg = g.createRadialGradient(cx - cr * .3, cy - cr * .4, cr * .1, cx, cy, cr); rg.addColorStop(0, shade(oc, .45)); rg.addColorStop(1, shade(oc, -.2)); g.fillStyle = rg; } else g.fillStyle = letBg;
+  if (!win && (st === "gloss" || letBg === "gem")) { const rg = g.createRadialGradient(cx - cr * .3, cy - cr * .4, cr * .1, cx, cy, cr); rg.addColorStop(0, shade(oc, .5)); rg.addColorStop(1, shade(oc, -.25)); g.fillStyle = rg; }
+  else if (!win && letBg === "gold") { const rg = g.createRadialGradient(cx - cr * .3, cy - cr * .4, cr * .1, cx, cy, cr); rg.addColorStop(0, "#FFF6C9"); rg.addColorStop(.6, "#E9C46A"); rg.addColorStop(1, "#9C7414"); g.fillStyle = rg; }
+  else g.fillStyle = letBg;
   g.fill();
+  if (!win && (letBg === "gold" || letBg === "gem")) { g.lineWidth = 3; g.strokeStyle = "rgba(255,255,255,.85)"; g.stroke(); g.beginPath(); g.ellipse(cx - cr * .25, cy - cr * .45, cr * .45, cr * .22, -.4, 0, Math.PI * 2); g.fillStyle = "rgba(255,255,255,.45)"; g.fill(); }
   g.fillStyle = letCol; g.font = `900 ${cr * 1.15}px "Segoe UI", sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("ABCD"[i], cx, cy + 2);
   const t2 = upper ? String(text).toLocaleUpperCase() : text, tx = cx + cr + 24, tw = x + w - 24 - tx;
   let fs = v ? 54 : 48; g.font = `${fs}px ${fam}`;
   while (fs > 24 && g.measureText(t2).width > tw) { fs -= 2; g.font = `${fs}px ${fam}`; }
-  g.textAlign = "left"; g.fillStyle = txtCol; g.fillText(t2, tx, cy + 3);
+  g.textAlign = "left";
+  if (!win && (st === "dark" || st === "sticker" || st === "grad")) { g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = 6; g.shadowOffsetY = 3; }
+  g.fillStyle = txtCol; g.fillText(t2, tx, cy + 3);
   g.restore();
 }
 
