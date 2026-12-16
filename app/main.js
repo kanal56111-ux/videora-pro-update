@@ -160,6 +160,20 @@ ipcMain.handle("app:update", async () => {
   } catch { return "Yangilanishni tekshirib bo'lmadi. Internetni tekshiring."; }
 });
 ipcMain.handle("shell:open", (e, url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); });
+// Saytni Chrome'da (bo'lmasa Edge'da) ochadi: oyna oldinga chiqadi va standart brauzer sozlamasiga bog'liq emas.
+ipcMain.handle("shell:browser", async (e, url) => {
+  if (!/^https:\/\//.test(url)) return false;
+  if (process.platform === "win32") {
+    const L = process.env.LOCALAPPDATA || "", P = process.env.ProgramFiles || "C:\\Program Files", P86 = process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
+    const list = [path.join(P, "Google/Chrome/Application/chrome.exe"), path.join(P86, "Google/Chrome/Application/chrome.exe"), path.join(L, "Google/Chrome/Application/chrome.exe"),
+      path.join(P86, "Microsoft/Edge/Application/msedge.exe"), path.join(P, "Microsoft/Edge/Application/msedge.exe")];
+    for (const exe of list) {
+      if (!fs.existsSync(exe)) continue;
+      try { const c = spawn(exe, ["--new-window", url], { detached: true, stdio: "ignore" }); c.on("error", () => {}); c.unref(); return true; } catch {}
+    }
+  }
+  try { await shell.openExternal(url); return true; } catch { return false; }
+});
 ipcMain.handle("shell:show", (e, file) => { if (file && fs.existsSync(file)) shell.showItemInFolder(file); });
 
 /* ---------------- API kalitlar (shifrlangan) ---------------- */

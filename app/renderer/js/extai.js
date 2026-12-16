@@ -202,7 +202,8 @@ export function openVoicePanel(id, text, projectId, onFiles) {
   // Google AI Studio dastur ichidagi oynada ovoz yaratmaydi (Google «permission denied» qaytaradi) — shuning uchun
   // u oddiy brauzerda ochiladi, «Yuklanmalar» papkasi kuzatiladi va yuklab olingan ovoz o'zi qo'yiladi.
   const external = async k => {
-    turon.shell.open(site(k)[2]); copyText(text);
+    let ok = true; try { ok = await (turon.shell.browser || turon.shell.open)(site(k)[2]); } catch { ok = false; } copyText(text);
+    if (ok === false) toast("Brauzer ochilmadi — «Qayta ochish» ni bosing yoki aistudio.google.com ni o'zingiz oching", true);
     try { if (turon.flow.watchDownloads) { await turon.flow.watchDownloads(projectId); watching = true; } } catch {}
     hint.textContent = "Brauzerda ochildi";
     body.innerHTML = `<div class="vp-ext">${icon("ext")}<h3>${esc(site(k)[1])} brauzeringizda ochildi</h3>

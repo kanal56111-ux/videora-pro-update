@@ -51,5 +51,5 @@ contextBridge.exposeInMainWorld("turon", {
   },
   files: { saveText: (name, text) => call("files:saveText", name, text) },
   export: { pick: name => call("export:pick", name), mux: job => call("export:mux", job) },
-  shell: { open: url => call("shell:open", url), show: file => call("shell:show", file) }
+  shell: { open: url => call("shell:open", url), browser: url => call("shell:browser", url), show: file => call("shell:show", file) }
 });
