@@ -11,6 +11,8 @@ import { externalAI } from "../extai.js";
 import { openFlowDialog, renderFlowRunLine } from "../flow-dialog.js";
 import { keyCached } from "./key.js";
 import { runFree } from "../freeimg.js";
+import { voiceToolsHtml, saveTxt, naturalByName } from "../voicetools.js";
+import { cutVoice } from "../voicealign.js";
 let freeRun = null;   // bepul rasm navbati (qayta bosilsa to'xtaydi)
 
 let mw = null, mready = null;
@@ -373,7 +375,9 @@ Return only JSON: {"title":"...","items":[{"name":"...","name_en":"...","height_
       <div class="p-sec"><h4>Fon musiqasi</h4><select class="input" id="rMus"><option value="none">Musiqasiz</option>${L.ownMusic ? `<option value="own" ${L.music === "own" ? "selected" : ""}>🎵 O'z musiqangiz: ${esc(L.ownMusicName || "fayl")}</option>` : ""}${musics.map(x => `<option value="${x.id}" ${L.music === x.id ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select>
         <div class="slider"><input type="range" id="rVol" min="0" max="100" value="${L.musVol}"><output>${L.musVol}%</output></div><div class="row wrap" style="gap:6px"><button class="btn sm" id="rMusP">${icon("play")} Eshitish</button><button class="btn sm" id="rOwnMus">${icon("upload")} O'z musiqamni yuklash</button>${L.ownMusic ? `<button class="btn sm ghost" id="rOwnMusX">${icon("x")} O'z musiqamni o'chirish</button>` : ""}</div></div>
       <div class="p-sec"><div class="p-row"><label>Ovozli izoh (yorliq chiqqanda diktor nom va bo'yni aytadi — Gemini ovozi)</label><button class="switch${L.narr ? " on" : ""}" id="rNarr"></button></div>
-        <select class="input" id="rNarrV" ${L.narr ? "" : "hidden"}>${VOICES.map(([v, l]) => `<option value="${v}" ${(L.narrVoice || "Charon") === v ? "selected" : ""}>${v} — ${esc(l)}</option>`).join("")}</select></div>
+        <div id="rNarrV" ${L.narr ? "" : "hidden"}><select class="input" id="rNarrSel">${VOICES.map(([v, l]) => `<option value="${v}" ${(L.narrVoice || "Charon") === v ? "selected" : ""}>${v} — ${esc(l)}</option>`).join("")}</select>
+          ${L.narrOwn ? `<div class="row" style="gap:6px;margin-top:6px"><span class="muted">🎙 ${esc(L.narrOwn.name || "o'z ovozingiz")}</span><button class="btn sm ghost" id="rNarrOwnX">${icon("x")} Gemini ovoziga qaytish</button></div>` : ""}
+          ${voiceToolsHtml(P.items.length, { style: "margin-top:8px;padding:10px" })}</div></div>
       <div class="p-sec"><h4>Kanal nomi (yerda, xira)</h4><input class="input" id="rChan" value="${esc(L.chan)}"></div>
       <div class="p-sec"><div class="p-row"><label>Boshida sarlavha</label><button class="switch${L.titleOn ? " on" : ""}" id="rTitle"></button></div></div>
       <div class="p-sec"><h4>Eksport</h4><div class="seg full" id="rQ">${Object.keys(QUALITIES).map(q => `<button data-v="${q}" class="${P.export.quality === q ? "on" : ""}">${q}</button>`).join("")}</div>
@@ -398,11 +402,18 @@ Return only JSON: {"title":"...","items":[{"name":"...","name_en":"...","height_
     async function narrPrep(onStep = () => {}) {
       const en = /^eng/i.test(mw.MN.lang), voice = L.narrVoice || "Charon";
       const lines = P.items.map(x => x.name + ". " + String(Math.round(x.h * 100) / 100) + (en ? " meters." : " metr."));
-      const key = voice + "|" + lines.join("\n");
+      const key = voice + "|" + (L.narrOwn?.url || "") + "|" + P.items.map(x => x.vo?.own ? x.vo.url : "").join(",") + "|" + lines.join("\n");
       if (narr && narr.key === key) return narr;
+      if (L.narrOwn) {   // bitta ovoz fayli: pauzalar bo'yicha har qahramonga bo'linadi
+        onStep("Ovoz fayli gaplarga bo'linmoqda…");
+        const r = await cutVoice(L.narrOwn.url, lines, P.settings.lang, onStep);
+        const AC0 = mw.OfflineAudioContext || mw.webkitOfflineAudioContext, d0 = new AC0(1, 1, 48000);
+        const buf = await d0.decodeAudioData(await (await fetch(L.narrOwn.url)).arrayBuffer());
+        return narr = { key, buf, segs: r.segs.map(x => [x.off, x.off + x.dur]) };
+      }
       for (let i = 0; i < lines.length; i++) {
         const it = P.items[i];
-        if (it.vo && it.vo.t === lines[i] && it.vo.v === voice) continue;
+        if (it.vo && it.vo.t === lines[i] && (it.vo.own || it.vo.v === voice)) continue;
         onStep(`Ovozli izoh: ${i + 1}/${lines.length}`);
         const r = await turon.ai.tts({ model: models(S()).tts, text: lines[i], voice, style: `Clear, calm documentary narrator, in ${langName(P.settings.lang)} language`, projectId: P.id, name: `mn-ovoz-${i + 1}` });
         it.vo = { url: r.url, t: lines[i], v: voice }; save();
@@ -443,6 +454,25 @@ Return only JSON: {"title":"...","items":[{"name":"...","name_en":"...","height_
       const q = tg.closest("#rQ button"); if (q) { P.export.quality = q.dataset.v; $$("#rQ button").forEach(x => x.classList.toggle("on", x === q)); save(); }
       if (tg.closest("#rMusP")) { const b = tg.closest("#rMusP"); stopOwn(); if (b.classList.toggle("on")) { if (L.music === "own" && L.ownMusic) { ownAudio = new Audio(L.ownMusic); ownAudio.volume = L.musVol / 100; ownAudio.play().catch(() => {}); } else musicPreview(L.music); } else musicStop(); }
       const sw = tg.closest("[data-m9]"); if (sw) { const k = sw.dataset.m9; m9(P)[k] = !m9(P)[k]; sw.classList.toggle("on", m9(P)[k]); changed(); thumbDraw(); }
+      const vt = tg.closest("[data-vt]");
+      if (vt) {
+        const v = vt.dataset.vt, en = /^eng/i.test(mw.MN.lang);
+        const lines = P.items.map(x => x.name + ". " + String(Math.round(x.h * 100) / 100) + (en ? " meters." : " metr."));
+        if (v === "copy") return copyText(lines.join("\n"));
+        if (v === "txt") return saveTxt((P.name || "monster") + " - ovoz matni", lines.join("\n"));
+        try {
+          if (v === "one") { const [f] = await turon.media.import(P.id, "audio", false); if (!f) return; L.narrOwn = { url: f.url, name: f.name }; L.narr = true; narr = null; mixBuf = null; save(); go("render"); toast("Ovoz fayli qo'yildi — «Ko'rish» yoki eksportda qahramonlarga avtomatik bo'linadi."); }
+          if (v === "many") {
+            const fs = await turon.media.import(P.id, "audio", true); if (!fs?.length) return;
+            const list = [...fs].sort(naturalByName); let n = 0;
+            P.items.forEach((it, i) => { const f = list[i]; if (!f) return; it.vo = { url: f.url, t: lines[i], v: "own", own: true }; n++; });
+            L.narrOwn = null; L.narr = true; narr = null; mixBuf = null; save(); go("render");
+            toast(`${n} ta fayl qahramonlarga fayl nomi tartibida joylandi` + (fs.length > P.items.length ? ` · ${fs.length - P.items.length} tasi ortib qoldi` : ""));
+          }
+        } catch (er) { toast(errorText(er), true); }
+        return;
+      }
+      if (tg.closest("#rNarrOwnX")) { L.narrOwn = null; P.items.forEach(x => { if (x.vo?.own) x.vo = null; }); narr = null; mixBuf = null; save(); go("render"); return; }
       if (tg.closest("#rNarr")) { L.narr = !L.narr; tg.closest("#rNarr").classList.toggle("on", L.narr); $("#rNarrV").hidden = !L.narr; changed(); if (L.narr) toast("Ovozli izoh birinchi «Ko'rish» yoki eksportda Gemini ovozi bilan tayyorlanadi (Sozlamalardagi kalit)."); }
       if (tg.closest("#rThNew")) { if (mw.MN9) mw.MN9.tv = (mw.MN9.tv || 0) + 1; thumbDraw(); }
       if (tg.closest("#rBg")) { try { const f = await turon.media.import(P.id, "image", false); if (f.length) { L.bgImg = f[0].url; save(); go("render"); } } catch (er) { toast(errorText(er), true); } return; }
@@ -501,7 +531,7 @@ Return only JSON: {"title":"...","items":[{"name":"...","name_en":"...","height_
     };
     body.onchange = e => {
       if (e.target.id === "rMus") { L.music = e.target.value; musicStop(); stopOwn(); changed(); }
-      if (e.target.id === "rNarrV") { L.narrVoice = e.target.value; changed(); }
+      if (e.target.id === "rNarrSel") { L.narrVoice = e.target.value; changed(); }
       if (e.target.id === "r9Big") { m9(P).big = +e.target.value; changed(); thumbDraw(); }
       if (e.target.id === "r9Tf") { m9(P).tf = +e.target.value; changed(); thumbDraw(); }
     };

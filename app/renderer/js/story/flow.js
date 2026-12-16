@@ -8,6 +8,7 @@ const kitItems = items, kitCats = cats;
 import { Resources } from "../quiz/engine.js";
 import { loadBuffer, durationOf, wavFrom } from "../quiz/audio.js";
 import { cutVoice, transcribeVoice, pace } from "../voicealign.js";
+import { voiceToolsHtml, saveTxt, naturalByName } from "../voicetools.js";
 import { exportVideo, exportSize, QUALITIES } from "../quiz/export.js";
 import { openFlowDialog, renderFlowRunLine } from "../flow-dialog.js";
 import { generateImages } from "../genimages.js";
@@ -253,6 +254,7 @@ export function openStory(view, P, ctx) {
       body.innerHTML = `<div class="qpage"><div class="box voice-top"><div class="field"><label>Ovoz manbai</label><div class="seg" id="vM">
         <button data-v="single" class="${P.voice.mode === "single" ? "on" : ""}">${icon("mic")} Tayyor ovoz (avto kesish)</button><button data-v="gemini" class="${P.voice.mode === "gemini" ? "on" : ""}">${icon("sparkle")} Gemini ovozi</button><button data-v="none" class="${P.voice.mode === "none" ? "on" : ""}">${icon("volX")} Ovozsiz</button></div></div>
         <span class="muted">${have}/${L.length} kadrda ovoz</span></div>
+        ${P.voice.mode === "none" ? "" : voiceToolsHtml(L.length, { style: "margin:12px 0 0" })}
         ${P.voice.mode === "single" ? `<div class="box stack" style="margin:12px 0"><b>1. Matnni nusxalang → istalgan dasturda o'qib yozdiring (gaplar orasida qisqa pauza)</b>
           <div class="row"><button class="btn" id="vCopy">${icon("copy")} Matnni nusxalash</button><button class="btn gold" id="vImp">${icon("upload")} 2. Audio import</button>${P.voice.single ? `<span class="muted">${esc(P.voice.single.name)} · ${fmt(P.voice.single.dur)}</span><button class="btn sm" id="vRecut">${icon("refresh")} Qayta kesish</button>` : ""}</div>
           <p class="faint" style="margin:0">Dastur ovozni pauzalar bo'yicha kadrlarga o'zi bo'ladi — har qanday tilda.</p></div>` : ""}
@@ -278,6 +280,23 @@ export function openStory(view, P, ctx) {
       const tg = e.target, L = allLines(P);
       const m = tg.closest("#vM button"); if (m) { P.voice.mode = m.dataset.v; save(); render(); return; }
       if (tg.closest("#vCopy")) copyText(L.map(x => x.ln.text).join("\n"));
+      const vt = tg.closest("[data-vt]");
+      if (vt) {
+        const v = vt.dataset.vt;
+        if (v === "copy") return copyText(L.map(x => x.ln.text).join("\n"));
+        if (v === "txt") return saveTxt((P.name || "hikoya") + " - ovoz matni", L.map(x => x.ln.text).join("\n"));
+        try {
+          if (v === "one") { const [f] = await turon.media.import(P.id, "audio", false); if (!f) return; P.voice.mode = "single"; P.voice.single = { url: f.url, name: f.name, dur: await durationOf(f.url) }; save(); render(); await cut(); }
+          if (v === "many") {
+            const fs = await turon.media.import(P.id, "audio", true); if (!fs?.length) return;
+            const list = [...fs].sort(naturalByName); let n = 0;
+            for (const [j, x] of L.entries()) { const f = list[j]; if (!f) break; x.ln.clip = { url: f.url, off: 0, dur: await durationOf(f.url), file: f.name }; n++; }
+            if (P.voice.mode === "single") P.voice.mode = "gemini";
+            save(); render(); toast(`${n} ta fayl gaplarga fayl nomi tartibida joylandi — ▶ bilan tekshiring` + (fs.length > L.length ? ` · ${fs.length - L.length} tasi ortib qoldi` : ""));
+          }
+        } catch (er) { toast(errorText(er), true); }
+        return;
+      }
       if (tg.closest("#vImp")) { try { const [f] = await turon.media.import(P.id, "audio", false); if (!f) return; P.voice.single = { url: f.url, name: f.name, dur: await durationOf(f.url) }; await cut(); } catch (er) { toast(errorText(er), true); } }
       if (tg.closest("#vRecut")) cut();
       const vp = tg.closest("[data-vp]"); if (vp) play(L[+vp.dataset.vp].ln.clip);

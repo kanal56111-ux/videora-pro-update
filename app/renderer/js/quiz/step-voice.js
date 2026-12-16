@@ -6,6 +6,7 @@ import { Player, durationOf, loadBuffer } from "./audio.js";
 import { cutVoice } from "../voicealign.js";
 import { copyText } from "../ui.js";
 import { BATCH_SIZE, PAUSE_HINT, batchLines, splitStrict } from "./voicebatch.js";
+import { voiceToolsHtml, bindVoiceTools } from "../voicetools.js";
 
 // ElevenLabs ovozlari ro'yxati (bir marta yuklanadi)
 let EL_VOICES = null;
@@ -49,12 +50,17 @@ export function renderVoice(body, state) {
     <div id="vPane"></div>
   </div>${footer("questions", "studio", "Studioga o'tish")}`;
   const pane = $("#vPane");
+  bindVoiceTools(pane, {
+    lines: () => scriptLines().map(l => l.text), name: () => (P.name || "quiz") + " - ovoz matni",
+    one: async () => { const [f] = await turon.media.import(P.id, "audio", false); if (!f) return; P.voice.mode = "single"; P.voice.single = { url: f.url, name: f.name, dur: await durationOf(f.url) }; state.save(); render(); await cutSingle(); },
+    many: async () => { const fs = await turon.media.import(P.id, "audio", true); if (!fs?.length) return; if (fs.length > 1) { P.voice.mode = "file"; state.save(); render(); } await placeFiles(fs); }
+  });
 
   function render() {
     $$("#vMode button").forEach(b => b.classList.toggle("on", b.dataset.v === P.voice.mode));
     if (P.voice.mode === "none") { pane.innerHTML = `<div class="empty-state box"><h3>Ovozsiz video</h3><p>Savollar faqat yozuv, taymer, ovoz effektlari va musiqa bilan chiqadi.</p></div>`; return; }
     const gem = P.voice.mode === "gemini", single = P.voice.mode === "single";
-    pane.innerHTML = `${single ? singleBox() : ""}${gem ? engineBox() : ""}${gem && !eleven() ? `<div class="box stack" style="margin-bottom:14px">
+    pane.innerHTML = `${voiceToolsHtml(scriptLines().length, { style: "margin-bottom:14px" })}${single ? singleBox() : ""}${gem ? engineBox() : ""}${gem && !eleven() ? `<div class="box stack" style="margin-bottom:14px">
         <div class="row" style="justify-content:space-between"><b>Diktor ovozi (Gemini)</b>
           <div class="row"><span class="faint">Ohang:</span><select class="input" id="vStyle" style="width:220px">${STYLES.map(([v, l]) => `<option value="${v}" ${P.voice.style === v ? "selected" : ""}>${l}</option>`).join("")}</select></div></div>
         <div class="voice-grid">${VOICES.map(([n, d]) => `<div class="vcard${P.voice.name === n ? " on" : ""}" data-voice="${n}">

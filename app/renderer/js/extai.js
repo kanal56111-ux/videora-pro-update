@@ -27,14 +27,17 @@ const READ_ANSWER = `(() => {
   return "";
 })()`;
 let panel = null;
-export function closeAIPanel() { if (panel) { panel.remove(); panel = null; } }
+let pollT = 0;
+export function closeAIPanel() { clearInterval(pollT); if (panel) { panel.remove(); panel = null; } }
 // Kompyuterda: AI dastur ichida ochiladi (o'ng tomonda katta oyna). onAnswer(text) → son/true = muvaffaqiyat, matn = xato
 export function openAIPanel(id, text, onAnswer) {
   text = uzChat(text); copyText(text);
   closeAIPanel();
   const el = document.createElement("div"); el.className = "aipanel"; panel = el;
   const urlOf = aid => { const ai = AIS.find(x => x[0] === aid) || AIS[0], q = encodeURIComponent(text); return ai[3] && q.length < 14000 ? ai[3](q) : ai[2]; };
-  el.innerHTML = `<div class="aip-card"><div class="aip-head">
+  el.innerHTML = `${onAnswer ? `<div class="aip-side"><div class="aip-side-h"><b id="aipSideT">AI javobi</b><span class="aip-st" id="aipSt">Javob kutilmoqda…</span></div>
+      <textarea class="input" id="aipAns" placeholder="AI javob yozishi bilan shu yerda paydo bo'ladi. Xohlasangiz o'zingiz qo'yishingiz yoki tuzatishingiz mumkin."></textarea>
+      <button class="btn gold" id="aipApply">${icon("check")} Javobni qo'llash</button></div>` : ""}<div class="aip-card"><div class="aip-head">
       <div class="seg sm" id="aipTabs">${AIS.map(([k, n]) => `<button data-aip="${k}" class="${k === id ? "on" : ""}"><i class="pw-dot ${k}">${n[0]}</i>${n}</button>`).join("")}</div>
       <span class="aip-hint" id="aipHint"></span><span class="grow"></span>
       <button class="btn sm" id="aipCopy">${icon("copy")} Promptni nusxalash</button>
@@ -45,19 +48,39 @@ export function openAIPanel(id, text, onAnswer) {
   const wv = el.querySelector("#aipWv"), hint = el.querySelector("#aipHint");
   const setHint = aid => { hint.textContent = aid === "gemini" ? "Prompt nusxalandi — chatga Ctrl+V bilan qo'ying va yuboring" : "Prompt chatga yozildi — yuboring (Enter). Kerak bo'lsa Ctrl+V"; };
   setHint(id);
+  const ans = el.querySelector("#aipAns"), st = el.querySelector("#aipSt"), sideT = el.querySelector("#aipSideT");
+  let edited = false, last = "";
+  const nameOf = aid => (AIS.find(x => x[0] === aid) || AIS[0])[1];
+  if (sideT) sideT.textContent = nameOf(id) + " javobi";
+  if (ans) {
+    ans.oninput = () => { edited = true; st.textContent = "Qo'lda tahrirlandi"; };
+    // AI javobini har 2 soniyada o'qib, chap tomonda ko'rsatib turamiz
+    pollT = setInterval(async () => {
+      if (!panel || edited) return;
+      let t2 = ""; try { t2 = await wv.executeJavaScript(READ_ANSWER, true); } catch { return; }
+      t2 = String(t2 || "");
+      if (t2 && t2 !== last) { last = t2; ans.value = t2; ans.scrollTop = ans.scrollHeight; st.textContent = "Javob yangilandi"; }
+    }, 2000);
+  }
+  const applyText = txt => {
+    let r; try { r = onAnswer(cleanPasted(txt)); } catch (er) { r = er.message || String(er); }
+    if (r === true || typeof r === "number" && r > 0) { closeAIPanel(); toast(typeof r === "number" ? `${r} ta qo'llandi` : "Javob qo'llandi"); return true; }
+    toast(typeof r === "string" ? r : "Javobni o'qib bo'lmadi. AI yakuniy JSON'ni berganini tekshiring.", true); return false;
+  };
   el.onclick = async e => {
+    if (e.target.closest("#aipApply")) { const v = (ans?.value || "").trim(); if (!v) return toast("Javob hali yo'q. AI javob berishini kuting yoki javobni shu yerga qo'ying.", true); applyText(v); return; }
     const tb = e.target.closest("[data-aip]");
-    if (tb) { el.querySelectorAll("[data-aip]").forEach(b => b.classList.toggle("on", b === tb)); copyText(text); wv.loadURL(urlOf(tb.dataset.aip)); setHint(tb.dataset.aip); return; }
-    if (e.target.closest("#aipX") || e.target === el) return closeAIPanel();
+    if (tb) { el.querySelectorAll("[data-aip]").forEach(b => b.classList.toggle("on", b === tb)); copyText(text); wv.loadURL(urlOf(tb.dataset.aip)); setHint(tb.dataset.aip); if (sideT) sideT.textContent = nameOf(tb.dataset.aip) + " javobi"; edited = false; last = ""; return; }
+    if (e.target.closest("#aipX")) return closeAIPanel();
     if (e.target.closest("#aipCopy")) return copyText(text);
     if (e.target.closest("#aipGet")) {
-      let ans = "";
-      try { ans = await wv.executeJavaScript(READ_ANSWER, true); } catch {}
-      if (!ans || !ans.trim()) { try { ans = await navigator.clipboard.readText(); } catch {} }
-      if (!ans || !ans.trim()) return toast("Javob topilmadi. AI javob berib bo'lganini kuting yoki javobdagi «Copy» tugmasini bosib qayta urining.", true);
-      let r; try { r = onAnswer(cleanPasted(ans)); } catch (er) { r = er.message || String(er); }
-      if (r === true || typeof r === "number" && r > 0) { closeAIPanel(); toast(typeof r === "number" ? `${r} ta qo'llandi` : "Javob qo'llandi"); }
-      else toast(typeof r === "string" ? r : "Javobni o'qib bo'lmadi. AI yakuniy JSON'ni berganini tekshiring.", true);
+      let got = "";
+      try { got = await wv.executeJavaScript(READ_ANSWER, true); } catch {}
+      if ((!got || !got.trim()) && ans && ans.value.trim()) got = ans.value;
+      if (!got || !got.trim()) { try { got = await navigator.clipboard.readText(); } catch {} }
+      if (!got || !got.trim()) return toast("Javob topilmadi. AI javob berib bo'lganini kuting yoki javobdagi «Copy» tugmasini bosib qayta urining.", true);
+      if (ans) ans.value = got;
+      applyText(got);
     }
   };
 }

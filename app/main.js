@@ -871,6 +871,14 @@ ipcMain.handle("media:save", async (e, projectId, name, buffer) => {
   return { url: dataUrl(dest), name };
 });
 
+// Matnni .txt fayl qilib saqlash (foydalanuvchi tanlagan joyga)
+ipcMain.handle("files:saveText", async (e, name, text) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const r = await dialog.showSaveDialog(win, { title: "TXT faylga saqlash", defaultPath: path.join(app.getPath("documents"), safeName(String(name || "ovoz-matni").replace(/\.txt$/i, "")) + ".txt"), filters: [{ name: "Matn", extensions: ["txt"] }] });
+  if (r.canceled || !r.filePath) return null;
+  await fsp.writeFile(r.filePath, String(text || ""), "utf8");
+  return r.filePath;
+});
 /* ---------------- eksport (MP4) ---------------- */
 // Renderer videoni WebCodecs bilan H.264 qilib kodlaydi, audioni WAV qilib beradi; ffmpeg ularni MP4 ga birlashtiradi.
 ipcMain.handle("export:pick", async (e, suggested) => {

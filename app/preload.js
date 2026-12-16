@@ -47,6 +47,7 @@ contextBridge.exposeInMainWorld("turon", {
     fromUrl: (projectId, url) => call("media:fromUrl", projectId, url),
     folder: (projectId, kind) => call("media:folder", projectId, kind)
   },
+  files: { saveText: (name, text) => call("files:saveText", name, text) },
   export: { pick: name => call("export:pick", name), mux: job => call("export:mux", job) },
   shell: { open: url => call("shell:open", url), show: file => call("shell:show", file) }
 });
