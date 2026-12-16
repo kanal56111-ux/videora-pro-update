@@ -880,6 +880,29 @@ ipcMain.handle("media:save", async (e, projectId, name, buffer) => {
   return { url: dataUrl(dest), name };
 });
 
+// Oddiy brauzerda (AI Studio) yuklab olingan ovozni kutish: «Yuklanmalar» papkasida yangi audio paydo bo'lsa,
+// loyihaga nusxalanib, ovoz bo'limiga yuboriladi. 20 daqiqadan keyin yoki to'xtatilganda kuzatuv tugaydi.
+let dlWatch = null;
+function dlStop() { if (dlWatch) { try { dlWatch.w.close(); } catch {} clearTimeout(dlWatch.t); dlWatch = null; } }
+ipcMain.handle("dl:watch", (e, projectId) => {
+  dlStop();
+  const dir = app.getPath("downloads"), since = Date.now() - 2000, seen = new Set(), wc = e.sender;
+  const check = async name => {
+    if (!dlWatch || seen.has(name) || !/\.(mp3|wav|m4a|ogg|aac|flac)$/i.test(name)) return;
+    const file = path.join(dir, name);
+    try {
+      let st = await fsp.stat(file); if (st.mtimeMs < since) return;
+      for (let i = 0; i < 20; i++) { await new Promise(r => setTimeout(r, 500)); const s2 = await fsp.stat(file); if (s2.size === st.size && s2.size > 0) break; st = s2; }
+      if (!dlWatch || seen.has(name)) return; seen.add(name);
+      const dest = await mediaPath(projectId, safeName(name)); await fsp.copyFile(file, dest);
+      if (!wc.isDestroyed()) wc.send("web:audio", { url: dataUrl(dest), name });
+    } catch {}
+  };
+  const w = fs.watch(dir, (ev, name) => { if (name) check(String(name)); });
+  dlWatch = { w, t: setTimeout(dlStop, 20 * 60 * 1000) };
+  return dir;
+});
+ipcMain.handle("dl:stop", () => { dlStop(); return true; });
 // Matnni .txt fayl qilib saqlash (foydalanuvchi tanlagan joyga)
 ipcMain.handle("files:saveText", async (e, name, text) => {
   const win = BrowserWindow.fromWebContents(e.sender);

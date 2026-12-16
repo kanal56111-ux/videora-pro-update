@@ -366,3 +366,7 @@ html.mobile .topbar .brand img { height: 40px; }
 .vio-h { display: flex; align-items: center; justify-content: space-between; }
 .vio-t { margin: 6px 0; }
 [data-seg2="opt"].seg.full { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; } [data-seg2="opt"].seg.full button { white-space: nowrap; }
+.vp-body { flex: 1; display: flex; min-height: 0; } .vp-body webview { flex: 1; width: 100%; background: #fff; }
+.vp-ext { margin: auto; max-width: 520px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 30px; }
+.vp-ext > svg { width: 46px; height: 46px; color: #b794ff; } .vp-ext h3 { margin: 0; font-size: 22px; }
+.vp-ext ol { text-align: left; color: var(--muted); line-height: 1.9; margin: 0; padding-left: 20px; }

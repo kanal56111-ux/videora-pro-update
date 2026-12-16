@@ -188,23 +188,37 @@ export function openVoicePanel(id, text, projectId, onFiles) {
     </div>
     <div class="aip-card"><div class="aip-head">
       <div class="seg sm" id="vpTabs">${VOICE_SITES.map(([k, n]) => `<button data-vps="${k}" class="${k === id ? "on" : ""}">${n}</button>`).join("")}</div>
-      <span class="aip-hint" id="vpHint">Matnni qo'ying → ovoz yarating → «Download»</span><span class="grow"></span>
+      <span class="aip-hint" id="vpHint"></span><span class="grow"></span>
       <button class="btn sm" id="vpExt" title="Saytni oddiy brauzeringizda ochish">${icon("ext")} Brauzerda ochish</button>
       <button class="icon-btn" id="aipX" title="Yopish">${icon("x")}</button></div>
-    <webview id="aipWv" src="${esc(site(id)[2])}" partition="persist:ai" allowpopups></webview></div>`;
+    <div class="vp-body" id="vpBody"></div></div>`;
   document.body.appendChild(el);
-  const wv = el.querySelector("#aipWv");
-  let cur = id;
+  const body = el.querySelector("#vpBody"), st = el.querySelector("#vpSt"), hint = el.querySelector("#vpHint");
+  let cur = id, off = null, watching = false;
   try { turon.flow.target?.(projectId); } catch {}
-  let off = null;
-  const done = files => { try { off?.(); } catch {} closeAIPanel(); onFiles(files); };
-  try { off = turon.flow.onAudio?.(d => { el.querySelector("#vpSt").textContent = "Ovoz yuklab olindi: " + d.name; done([d]); }); } catch {}
-  const prevClose = closeAIPanel;
+  const stopAll = () => { try { off?.(); } catch {} if (watching) { try { turon.flow.stopDownloads?.(); } catch {} watching = false; } };
+  const done = files => { stopAll(); closeAIPanel(); onFiles(files); };
+  try { off = turon.flow.onAudio?.(d => { st.textContent = "Ovoz olindi: " + d.name; done([d]); }); } catch {}
+  // Google AI Studio dastur ichidagi oynada ovoz yaratmaydi (Google «permission denied» qaytaradi) — shuning uchun
+  // u oddiy brauzerda ochiladi, «Yuklanmalar» papkasi kuzatiladi va yuklab olingan ovoz o'zi qo'yiladi.
+  const external = async k => {
+    turon.shell.open(site(k)[2]); copyText(text);
+    try { if (turon.flow.watchDownloads) { await turon.flow.watchDownloads(projectId); watching = true; } } catch {}
+    hint.textContent = "Brauzerda ochildi";
+    body.innerHTML = `<div class="vp-ext">${icon("ext")}<h3>${esc(site(k)[1])} brauzeringizda ochildi</h3>
+      <ol><li>Matn nusxalangan — saytdagi matn maydoniga Ctrl+V bilan qo'ying</li><li>Ovoz yarating va yuklab oling (Download)</li><li>${watching ? "Yuklab olingan ovoz shu yerga <b>o'zi tushadi</b>" : "Yuklab olgan faylingizni chapdagi «Ovozni qo'yish» bilan tanlang"}</li></ol>
+      <button class="btn" data-reopen="1">${icon("ext")} Qayta ochish</button>${watching ? `<p class="aip-st"><span class="spin"></span> «Yuklanmalar» papkasi kuzatilmoqda…</p>` : ""}</div>`;
+  };
+  const inside = k => {
+    hint.textContent = "Matnni qo'ying → ovoz yarating → «Download»";
+    body.innerHTML = `<webview id="aipWv" src="${esc(site(k)[2])}" partition="persist:ai" allowpopups></webview>`;
+  };
+  const show = k => { cur = k; el.querySelectorAll("[data-vps]").forEach(b => b.classList.toggle("on", b.dataset.vps === k)); copyText(text); if (k === "aistudio") external(k); else inside(k); };
+  show(id);
   el.onclick = async e => {
-    const tb = e.target.closest("[data-vps]");
-    if (tb) { cur = tb.dataset.vps; el.querySelectorAll("[data-vps]").forEach(b => b.classList.toggle("on", b === tb)); copyText(text); wv.loadURL(site(cur)[2]); return; }
-    if (e.target.closest("#vpExt")) { copyText(text); turon.shell.open(site(cur)[2]); el.querySelector("#vpSt").textContent = "Brauzerda ochildi — yuklab olgan faylingizni «Ovozni qo'yish» bilan tanlang"; return; }
-    if (e.target.closest("#aipX")) { try { off?.(); } catch {} return prevClose(); }
+    const tb = e.target.closest("[data-vps]"); if (tb) return show(tb.dataset.vps);
+    if (e.target.closest("#vpExt") || e.target.closest("[data-reopen]")) return external(cur);
+    if (e.target.closest("#aipX")) { stopAll(); return closeAIPanel(); }
     if (e.target.closest("#vpCopy")) return copyText(text);
     if (e.target.closest("#vpDrop")) {
       try { const fs = await turon.media.import(projectId, "audio", true); if (fs?.length) done(fs); } catch (er) { toast(errorText(er), true); }
