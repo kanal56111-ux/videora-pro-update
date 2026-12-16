@@ -11,7 +11,7 @@ import { externalAI } from "../extai.js";
 import { openFlowDialog, renderFlowRunLine } from "../flow-dialog.js";
 import { keyCached } from "./key.js";
 import { runFree } from "../freeimg.js";
-import { voiceToolsHtml, saveTxt, naturalByName } from "../voicetools.js";
+import { voiceToolsHtml, saveTxt, naturalByName, openSite } from "../voicetools.js";
 import { cutVoice } from "../voicealign.js";
 let freeRun = null;   // bepul rasm navbati (qayta bosilsa to'xtaydi)
 
@@ -460,6 +460,9 @@ Return only JSON: {"title":"...","items":[{"name":"...","name_en":"...","height_
         const lines = P.items.map(x => x.name + ". " + String(Math.round(x.h * 100) / 100) + (en ? " meters." : " metr."));
         if (v === "copy") return copyText(lines.join("\n"));
         if (v === "txt") return saveTxt((P.name || "monster") + " - ovoz matni", lines.join("\n"));
+        const useOne = f => { L.narrOwn = { url: f.url, name: f.name }; L.narr = true; narr = null; mixBuf = null; save(); go("render"); toast("Ovoz fayli qo'yildi — «Ko'rish» yoki eksportda qahramonlarga avtomatik bo'linadi."); };
+        const useMany = fs => { const list = [...fs].sort(naturalByName); let n = 0; P.items.forEach((it, i) => { const f = list[i]; if (!f) return; it.vo = { url: f.url, t: lines[i], v: "own", own: true }; n++; }); L.narrOwn = null; L.narr = true; narr = null; mixBuf = null; save(); go("render"); toast(`${n} ta fayl qahramonlarga fayl nomi tartibida joylandi`); };
+        if (v.startsWith("site:")) return openSite(v.slice(5), { lines: () => lines, projectId: () => P.id, one: useOne, many: useMany });
         try {
           if (v === "one") { const [f] = await turon.media.import(P.id, "audio", false); if (!f) return; L.narrOwn = { url: f.url, name: f.name }; L.narr = true; narr = null; mixBuf = null; save(); go("render"); toast("Ovoz fayli qo'yildi — «Ko'rish» yoki eksportda qahramonlarga avtomatik bo'linadi."); }
           if (v === "many") {

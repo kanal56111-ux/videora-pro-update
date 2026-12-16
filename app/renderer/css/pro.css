@@ -355,3 +355,13 @@ html.mobile .topbar .brand img { height: 40px; }
 .aip-card { width: min(1000px, 68vw); }
 .aip-head { flex-wrap: nowrap; } .aip-hint { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .aip-head .btn { white-space: nowrap; flex: none; }
 .vt-more { margin-top: 10px; } .vt-more summary { cursor: pointer; color: var(--muted); font-weight: 700; padding: 4px 0; } .vt-more .row { margin-top: 8px; }
+.vtools .vt-sites { margin-bottom: 10px; align-items: center; }
+.vt-site { display: inline-flex; align-items: center; gap: 8px; }
+.vt-site .pw-dot, .aip-head .pw-dot { width: 22px; height: 22px; display: inline-grid; place-items: center; border-radius: 50%; color: #fff; font-style: normal; font-size: 10px; font-weight: 800; }
+.pw-dot.eleven { background: #111; border: 1px solid #555; }
+.vp-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 22px 14px; border-radius: 16px; border: 2px dashed rgba(170,130,255,.6); background: rgba(124,58,237,.12); cursor: pointer; text-align: center; }
+.vp-drop:hover { background: rgba(124,58,237,.22); }
+.vp-drop svg { width: 34px; height: 34px; color: #b794ff; } .vp-drop b { font-size: 20px; } .vp-drop small { color: var(--muted); }
+#vpText { flex: 1; resize: none; font-size: 13px; line-height: 1.45; }
+.vio-h { display: flex; align-items: center; justify-content: space-between; }
+.vio-t { margin: 6px 0; }

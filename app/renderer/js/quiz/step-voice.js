@@ -36,10 +36,20 @@ const STYLES = [
   ["fast", "Tez va hayajonli", "Say quickly with excitement"]
 ];
 const ANSWER = { uz: a => `To'g'ri javob: ${a}`, "uz-Cyrl": a => `Тўғри жавоб: ${a}`, kaa: a => `Durıs juwap: ${a}`, ru: a => `Правильный ответ: ${a}`, en: a => `The correct answer is ${a}`, kk: a => `Дұрыс жауап: ${a}`, ky: a => `Туура жооп: ${a}`, tg: a => `Ҷавоби дуруст: ${a}`, tk: a => `Dogry jogap: ${a}`, de: a => `Die richtige Antwort ist ${a}`, fr: a => `La bonne réponse est ${a}`, pt: a => `A resposta certa é ${a}`, es: a => `La respuesta correcta es ${a}`, tr: a => `Doğru cevap: ${a}`, az: a => `Düzgün cavab: ${a}` };
+// Intro va oxirida diktor gapiradigan matn (o'zgartirish mumkin: P.voice.introText / outroText)
+const INTRO_SAY = { uz: (t, n) => `${t}! ${n} ta savol. Qani, bilimingizni sinab ko'ring!`, "uz-Cyrl": (t, n) => `${t}! ${n} та савол. Қани, билимингизни синаб кўринг!`, ru: (t, n) => `${t}! ${n} вопросов. Проверь свои знания!`, en: (t, n) => `${t}! ${n} questions. Let's test your knowledge!`, kk: (t, n) => `${t}! ${n} сұрақ. Біліміңізді сынап көріңіз!`, ky: (t, n) => `${t}! ${n} суроо. Билимиңизди сынап көрүңүз!`, tr: (t, n) => `${t}! ${n} soru. Bilgini test et!` };
+const OUTRO_SAY = { uz: "Nechta savolga to'g'ri javob berdingiz? Natijangizni izohlarda yozing va kanalga obuna bo'ling!", "uz-Cyrl": "Нечта саволга тўғри жавоб бердингиз? Натижангизни изоҳларда ёзинг ва каналга обуна бўлинг!", ru: "Сколько ответов вы угадали? Напишите результат в комментариях и подпишитесь на канал!", en: "How many did you get right? Write your score in the comments and subscribe!", kk: "Неше сұраққа дұрыс жауап бердіңіз? Нәтижеңізді пікірлерде жазыңыз және арнаға жазылыңыз!", ky: "Канча суроого туура жооп бердиңиз? Жыйынтыгыңызды комментарийге жазып, каналга жазылыңыз!", tr: "Kaç tanesini bildin? Sonucunu yorumlara yaz ve abone ol!" };
+export const introSay = P => String(P.voice.introText ?? "").trim() || (INTRO_SAY[P.settings.lang] || INTRO_SAY.en)(String(P.introTitle || P.name || "Quiz").replace(/[!?.]+$/, ""), P.questions.length);
+export const outroSay = P => String(P.voice.outroText ?? "").trim() || OUTRO_SAY[P.settings.lang] || OUTRO_SAY.en;
+export const introVoiced = P => P.voice.introOn !== false && P.look.intro && P.look.intro !== "none";
+export const outroVoiced = P => P.voice.outroOn !== false && P.look.outro && P.look.outro !== "none";
 export const answerText = (P, q) => P.topic === "detective" ? (q.explain || (ANSWER[P.settings.lang] || ANSWER.uz)("ABC"[q.a])) : (ANSWER[P.settings.lang] || ANSWER.uz)(q.o[q.a]);
 
 export function renderVoice(body, state) {
   const P = state.P, player = new Player();
+  // Intro/outro ovozi: yangi loyihalarda yoqilgan; avval yozilgan bitta audiosi bor loyihada o'chiq (eski audio buzilmasin)
+  if (P.voice.introOn === undefined) P.voice.introOn = !P.voice.single?.url;
+  if (P.voice.outroOn === undefined) P.voice.outroOn = !P.voice.single?.url;
   let running = false, stopFlag = false;
   body.innerHTML = `<div class="qpage">
     <div class="voice-top box">
@@ -52,8 +62,9 @@ export function renderVoice(body, state) {
   const pane = $("#vPane");
   bindVoiceTools(pane, {
     lines: () => scriptLines().map(l => l.text), name: () => (P.name || "quiz") + " - ovoz matni",
-    one: async () => { const [f] = await turon.media.import(P.id, "audio", false); if (!f) return; P.voice.mode = "single"; P.voice.single = { url: f.url, name: f.name, dur: await durationOf(f.url) }; state.save(); render(); await cutSingle(); },
-    many: async () => { const fs = await turon.media.import(P.id, "audio", true); if (!fs?.length) return; if (fs.length > 1) { P.voice.mode = "file"; state.save(); render(); } await placeFiles(fs); }
+    projectId: () => P.id,
+    one: async (pre) => { const f = pre || (await turon.media.import(P.id, "audio", false))[0]; if (!f) return; P.voice.mode = "single"; P.voice.single = { url: f.url, name: f.name, dur: await durationOf(f.url) }; state.save(); render(); await cutSingle(); },
+    many: async (pre) => { const fs = pre || await turon.media.import(P.id, "audio", true); if (!fs?.length) return; if (fs.length > 1) { P.voice.mode = "file"; state.save(); render(); } await placeFiles(fs); }
   });
 
   function render() {
@@ -73,15 +84,20 @@ export function renderVoice(body, state) {
         </div>
         ${gem ? "" : `<p class="faint" style="margin:-4px 0 10px">${P.voice.mode === "file" ? "Boshqa AI'da (ElevenLabs va h.k.) yaratilgan fayllarni birdaniga tanlang — dastur ularni tinglab, qaysi savol yoki javob ekanini o'zi aniqlaydi va joy-joyiga qo'yadi. " : ""}«Dasturda ovozga aylantirish» ovozsiz qatorlarni ${esc(engineName())} bilan o'qitadi.</p>`}
         <div class="err-msg" id="vErr"></div>
+        ${P.look.intro && P.look.intro !== "none" ? `<div class="group-h vio-h"><span>Intro</span><button class="switch${introVoiced(P) ? " on" : ""}" id="vIntroOn" title="Introda diktor gapirsin"></button></div>
+          ${introVoiced(P) ? `<input class="input vio-t" id="vIntroT" value="${esc(introSay(P))}"><div class="vlines">${line(-1, "i", "Intro ovozi", P.voice.vIntro)}</div>` : ""}` : ""}
+        <div class="group-h" style="margin-top:10px"><span>Savol qatorlari</span></div>
         <div class="vlines">${P.questions.map((q, i) => line(i, "q", q.q, q.vq)).concat(P.voice.readAnswer ? [] : []).join("")}</div>
         ${P.voice.readAnswer ? `<div class="group-h" style="margin-top:14px"><span>Javob qatorlari</span></div><div class="vlines">${P.questions.map((q, i) => line(i, "a", answerText(P, q), q.va)).join("")}</div>` : ""}
+        ${P.look.outro && P.look.outro !== "none" ? `<div class="group-h vio-h" style="margin-top:14px"><span>Tugash qismi (outro)</span><button class="switch${outroVoiced(P) ? " on" : ""}" id="vOutroOn" title="Oxirida diktor gapirsin"></button></div>
+          ${outroVoiced(P) ? `<input class="input vio-t" id="vOutroT" value="${esc(outroSay(P))}"><div class="vlines">${line(-1, "o", "Tugash ovozi", P.voice.vOutro)}</div>` : ""}` : ""}
       </div>`;
     stat();
     if (gem && eleven() && !EL_VOICES) loadVoices();
   }
   function line(i, kind, text, clip) {
     return `<div class="vline" data-line="${i}|${kind}">
-      <span class="qnum">${kind === "q" ? i + 1 : "✓"}</span><span class="vtext">${esc(text)}</span>
+      <span class="qnum">${kind === "q" ? i + 1 : kind === "i" ? "▶" : kind === "o" ? "■" : "✓"}</span><span class="vtext">${esc(text)}</span>
       <span class="vdur">${clip ? (badClip(i, kind) ? `<span style="color:var(--bad)" title="Ovoz matnga nisbatan juda uzun — «Ovozga aylantirish» uni qayta yaratadi">⚠ ${fmt(clip.dur)}</span>` : fmt(clip.dur)) : '<span class="faint">ovoz yo\'q</span>'}</span>
       <button class="icon-btn sm" data-lplay ${clip ? "" : "disabled"} title="Eshitish">${icon("play")}</button>
       <button class="icon-btn sm" data-lgen title="${clip ? "Dasturda qayta ovozlash" : "Dasturda ovozga aylantirish"}">${icon(clip ? "refresh" : "vol")}</button>
@@ -90,7 +106,7 @@ export function renderVoice(body, state) {
     </div>`;
   }
   // Bitta umumiy audio: matnni nusxalash → ovoz yozdirish → yuklash → avtomatik kesish
-  function scriptLines() { const out = []; P.questions.forEach((q, i) => { out.push({ i, k: "q", text: q.q }); if (P.voice.readAnswer) out.push({ i, k: "a", text: answerText(P, q) }); }); return out; }
+  function scriptLines() { const out = []; if (introVoiced(P)) out.push({ i: -1, k: "i", text: introSay(P) }); P.questions.forEach((q, i) => { out.push({ i, k: "q", text: q.q }); if (P.voice.readAnswer) out.push({ i, k: "a", text: answerText(P, q) }); }); if (outroVoiced(P)) out.push({ i: -1, k: "o", text: outroSay(P) }); return out; }
   function singleBox() {
     const src = P.voice.single;
     return `<div class="box stack" style="margin-bottom:14px">
@@ -144,20 +160,20 @@ export function renderVoice(body, state) {
     toast("Audio eshitilmoqda va gaplarga bo'linmoqda…");
     const r = await cutVoice(src.url, lines.map(l => l.text), P.settings.lang);
     const segs = r.segs;
-    lines.forEach((l, n) => { const c = { url: src.url, off: segs[n].off, dur: segs[n].dur, single: true }; if (l.k === "q") P.questions[l.i].vq = c; else P.questions[l.i].va = c; });
+    lines.forEach((l, n) => setClip(l.i, l.k, { url: src.url, off: segs[n].off, dur: segs[n].dur, single: true }));
     state.save(); render(); toast(r.exact ? `${lines.length} ta qator aniq bo'lindi` : r.note, !r.exact);
   }
   function stat() {
-    const need = P.questions.length * (P.voice.readAnswer ? 2 : 1);
-    const have = P.questions.reduce((n, q) => n + (q.vq ? 1 : 0) + (P.voice.readAnswer && q.va ? 1 : 0), 0);
+    const need = P.questions.length * (P.voice.readAnswer ? 2 : 1) + (introVoiced(P) ? 1 : 0) + (outroVoiced(P) ? 1 : 0);
+    const have = P.questions.reduce((n, q) => n + (q.vq ? 1 : 0) + (P.voice.readAnswer && q.va ? 1 : 0), 0) + (introVoiced(P) && P.voice.vIntro ? 1 : 0) + (outroVoiced(P) && P.voice.vOutro ? 1 : 0);
     const s = $("#vStat"); if (s) s.textContent = `· ${have}/${need} tayyor`;
     const m = $("#footMsg"); if (m) { m.classList.remove("bad"); m.textContent = have < need ? `${need - have} ta qatorda ovoz yo'q — bu joylar ovozsiz o'tadi.` : "Barcha ovozlar tayyor."; }
   }
-  const clipOf = (i, k) => P.questions[i][k === "q" ? "vq" : "va"];
-  const setClip = (i, k, c) => { P.questions[i][k === "q" ? "vq" : "va"] = c; };
+  const clipOf = (i, k) => k === "i" ? P.voice.vIntro : k === "o" ? P.voice.vOutro : P.questions[i][k === "q" ? "vq" : "va"];
+  const setClip = (i, k, c) => { if (k === "i") P.voice.vIntro = c; else if (k === "o") P.voice.vOutro = c; else P.questions[i][k === "q" ? "vq" : "va"] = c; };
   // Gemini avval ko'rsatmani ham o'qib yuborgan ovozlar (matnga nisbatan juda uzun) — qayta yaratiladi
   const badClip = (i, k) => { const c = clipOf(i, k); return !!(c && c.voice && !String(c.voice).startsWith("el:") && !c.single && c.dur > String(textOf(i, k)).length / 5 + 4); };
-  const textOf = (i, k) => k === "q" ? P.questions[i].q : answerText(P, P.questions[i]);
+  const textOf = (i, k) => k === "i" ? introSay(P) : k === "o" ? outroSay(P) : k === "q" ? P.questions[i].q : answerText(P, P.questions[i]);
 
   const eleven = () => P.voice.engine === "eleven";
   const engineName = () => eleven() ? `ElevenLabs (${P.voice.el?.name || "ovoz tanlanmagan"})` : `Gemini (${P.voice.name})`;
@@ -214,7 +230,9 @@ export function renderVoice(body, state) {
     if (running) { stopFlag = true; return; }
     running = true; stopFlag = false;
     const jobs = [];
+    if (introVoiced(P)) jobs.push([-1, "i"]);
     P.questions.forEach((q, i) => { jobs.push([i, "q"]); if (P.voice.readAnswer) jobs.push([i, "a"]); });
+    if (outroVoiced(P)) jobs.push([-1, "o"]);
     const todo = jobs.filter(([i, k]) => redo || !clipOf(i, k) || badClip(i, k));
     const btn = $(redo ? "#vRedo" : "#vAll"), label = btn.innerHTML;
     $("#vErr").textContent = "";
@@ -273,7 +291,13 @@ export function renderVoice(body, state) {
   });
   $("#vMode").onclick = e => { const b = e.target.closest("button"); if (!b || running) return; P.voice.mode = b.dataset.v; state.save(); render(); };
   $("#vAns").onclick = e => { P.voice.readAnswer = !P.voice.readAnswer; e.currentTarget.classList.toggle("on", P.voice.readAnswer); state.save(); if (P.voice.mode === "single" && P.voice.single) cutSingle(); else render(); };
-  pane.onchange = e => { if (e.target.id === "vStyle") { P.voice.style = e.target.value; state.save(); } };
+  pane.onchange = e => {
+    if (e.target.id === "vStyle") { P.voice.style = e.target.value; state.save(); }
+    if (e.target.id === "vIntroT" || e.target.id === "vOutroT") {
+      const k = e.target.id === "vIntroT" ? "intro" : "outro", v = e.target.value.trim();
+      if (v !== (k === "intro" ? introSay(P) : outroSay(P))) { P.voice[k + "Text"] = v; P.voice[k === "intro" ? "vIntro" : "vOutro"] = null; state.save(); render(); }
+    }
+  };
   pane.onclick = async e => {
     const t = e.target;
     const sample = t.closest("[data-sample]");
@@ -296,6 +320,7 @@ export function renderVoice(body, state) {
       return;
     }
     if (t.closest("#sRecut")) { P.voice.sens = +$("#sSens").value / 100; await cutSingle(); return; }
+    if (t.closest("#vIntroOn") || t.closest("#vOutroOn")) { const k = t.closest("#vIntroOn") ? "introOn" : "outroOn"; P.voice[k] = P.voice[k] === false; state.save(); if (P.voice.mode === "single" && P.voice.single) await cutSingle(); else render(); return; }
     if (t.closest("#vAll")) return runAll(false);
     if (t.closest("#vRedo")) return runAll(true);
     const ln = t.closest("[data-line]"); if (!ln) return;

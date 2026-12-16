@@ -1,7 +1,7 @@
 // Tashqi AI orqali yozish (dasturning hamma joyida bir xil): ChatGPT, Claude, Gemini yoki nusxalash.
 // Tugma bosilganda ko'rsatma nusxalanadi va o'sha AI ochiladi (ChatGPT va Claude'da chatga o'zi yoziladi).
 // Javob qo'yilishi bilan apply() chaqiriladi — muvaffaqiyatli bo'lsa oyna o'zi yopiladi.
-import { esc, icon, toast, copyText, modal } from "./ui.js";
+import { esc, icon, toast, copyText, modal, errorText } from "./ui.js";
 import { t } from "./i18n.js";
 
 export const AIS = [["chatgpt", "ChatGPT", "https://chatgpt.com/", q => "https://chatgpt.com/?q=" + q], ["claude", "Claude", "https://claude.ai/new", q => "https://claude.ai/new?q=" + q], ["gemini", "Gemini", "https://gemini.google.com/app", null]];
@@ -165,4 +165,46 @@ export function fixSmartQuotes(s) {
     out += c;
   }
   return s.slice(0, a) + out + s.slice(b + 1);
+}
+
+/* ---------------- Ovoz: Google AI Studio / ElevenLabs dastur ichida ---------------- */
+export const VOICE_SITES = [
+  ["aistudio", "Google AI Studio", "https://aistudio.google.com/generate-speech"],
+  ["eleven", "ElevenLabs", "https://elevenlabs.io/app/speech-synthesis/text-to-speech"]
+];
+// text — o'qiladigan matn; onFiles(files) — yuklangan/yuklab olingan ovoz fayllari ([{url,name}])
+export function openVoicePanel(id, text, projectId, onFiles) {
+  copyText(text);
+  const site = k => (VOICE_SITES.find(x => x[0] === k) || VOICE_SITES[0]);
+  const desktop = turon.platform !== "mobile" && document.createElement("webview").constructor !== HTMLUnknownElement;
+  if (!desktop) { turon.shell.open(site(id)[2]); toast("Matn nusxalandi. Ovozni yaratib, yuklab oling va «Bitta ovoz faylini yuklash» bilan qo'ying."); return; }
+  closeAIPanel();
+  const el = document.createElement("div"); el.className = "aipanel"; panel = el;
+  el.innerHTML = `<div class="aip-side">
+      <div class="aip-side-h"><b>Ovoz matni</b><span class="aip-st" id="vpSt">Nusxalandi — saytga Ctrl+V bilan qo'ying</span></div>
+      <textarea class="input" id="vpText" readonly>${esc(text)}</textarea>
+      <button class="btn" id="vpCopy">${icon("copy")} Matnni qayta nusxalash</button>
+      <div class="vp-drop" id="vpDrop">${icon("upload")}<b>Ovozni qo'yish</b><small>Saytda «Download» bossangiz, ovoz shu yerga o'zi tushadi. Yoki faylni tanlang.</small></div>
+    </div>
+    <div class="aip-card"><div class="aip-head">
+      <div class="seg sm" id="vpTabs">${VOICE_SITES.map(([k, n]) => `<button data-vps="${k}" class="${k === id ? "on" : ""}">${n}</button>`).join("")}</div>
+      <span class="aip-hint">Matnni qo'ying → ovoz yarating → «Download»</span><span class="grow"></span>
+      <button class="icon-btn" id="aipX" title="Yopish">${icon("x")}</button></div>
+    <webview id="aipWv" src="${esc(site(id)[2])}" partition="persist:ai" allowpopups></webview></div>`;
+  document.body.appendChild(el);
+  const wv = el.querySelector("#aipWv");
+  try { turon.flow.target?.(projectId); } catch {}
+  let off = null;
+  const done = files => { try { off?.(); } catch {} closeAIPanel(); onFiles(files); };
+  try { off = turon.flow.onAudio?.(d => { el.querySelector("#vpSt").textContent = "Ovoz yuklab olindi: " + d.name; done([d]); }); } catch {}
+  const prevClose = closeAIPanel;
+  el.onclick = async e => {
+    const tb = e.target.closest("[data-vps]");
+    if (tb) { el.querySelectorAll("[data-vps]").forEach(b => b.classList.toggle("on", b === tb)); copyText(text); wv.loadURL(site(tb.dataset.vps)[2]); return; }
+    if (e.target.closest("#aipX")) { try { off?.(); } catch {} return prevClose(); }
+    if (e.target.closest("#vpCopy")) return copyText(text);
+    if (e.target.closest("#vpDrop")) {
+      try { const fs = await turon.media.import(projectId, "audio", true); if (fs?.length) done(fs); } catch (er) { toast(errorText(er), true); }
+    }
+  };
 }

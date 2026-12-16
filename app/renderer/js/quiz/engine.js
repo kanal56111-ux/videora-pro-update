@@ -68,9 +68,15 @@ export function buildPlan(P) {
   const L = P.look, scenes = [], events = [], voices = [];
   let t = 0;
   const ev = (time, place) => { if (L.sfx[place] && L.sfx[place] !== "none") events.push({ t: time, kind: place, id: L.sfx[place] }); };
-  if (L.intro && L.intro !== "none") { scenes.push({ type: "intro", s: t, end: t + INTRO_LEN }); ev(t + 0.3, "word"); t += INTRO_LEN; }
-  if (L.hookOn && String(P.hook || "").trim()) { scenes.push({ type: "hook", s: t, end: t + HOOK_LEN }); ev(t + 0.05, "hook"); t += HOOK_LEN; }
   const vOn = P.voice.mode !== "none";
+  if (L.intro && L.intro !== "none") {
+    const vi = vOn && P.voice.introOn !== false ? P.voice.vIntro : null;
+    const len = Math.max(INTRO_LEN, (vi?.dur || 0) + 0.9);
+    scenes.push({ type: "intro", s: t, end: t + len }); ev(t + 0.3, "word");
+    if (vi?.url) voices.push({ t: t + 0.4, url: vi.url, off: vi.off || 0, dur: vi.dur, label: "Intro" });
+    t += len;
+  }
+  if (L.hookOn && String(P.hook || "").trim()) { scenes.push({ type: "hook", s: t, end: t + HOOK_LEN }); ev(t + 0.05, "hook"); t += HOOK_LEN; }
   P.questions.forEach((q, i) => {
     const vq = vOn ? q.vq : null, va = vOn && P.voice.readAnswer ? q.va : null;
     const read = Math.max(READ_MIN, (vq?.dur || 0) + 0.35);
@@ -84,7 +90,13 @@ export function buildPlan(P) {
     if (va?.url) voices.push({ t: js + 0.35, url: va.url, off: va.off || 0, dur: va.dur, label: "Javob " + (i + 1) });
     t = end;
   });
-  if (L.outro && L.outro !== "none") { scenes.push({ type: "outro", s: t, end: t + OUTRO_LEN }); ev(t + 0.1, "outro"); t += OUTRO_LEN; }
+  if (L.outro && L.outro !== "none") {
+    const vo = vOn && P.voice.outroOn !== false ? P.voice.vOutro : null;
+    const len = Math.max(OUTRO_LEN, (vo?.dur || 0) + 1.2);
+    scenes.push({ type: "outro", s: t, end: t + len }); ev(t + 0.1, "outro");
+    if (vo?.url) voices.push({ t: t + 0.5, url: vo.url, off: vo.off || 0, dur: vo.dur, label: "Outro" });
+    t += len;
+  }
   scenes.forEach((sc, k) => { if (k > 0 && transFor(L, k) !== "none") ev(sc.s, "trans"); });
   const qs = scenes.filter(s => s.type === "q");
   return { scenes, items: qs, events, voices, total: Math.max(t, 1) };

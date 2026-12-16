@@ -19,6 +19,7 @@ export function loadKit() {
       clearTimeout(timer);
       if (!w.drawTimer) { bad(new Error("Quiz dvigateli ishga tushmadi")); return; }
       try { w.musStopPreview?.(); } catch {}
+      try { vpIntros(w); } catch (e) { console.warn("intro to'plami:", e); }
       ow = w; ok(w);
     };
     document.body.appendChild(f);
@@ -26,6 +27,31 @@ export function loadKit() {
   return ready;
 }
 export const K = () => ow;
+
+// Videora Pro intro to'plami: hammasi «Classic Quiz» uslubida, fon — savollardagi «Quyosh nurlari» fonlarining o'zi
+// (5 xil nur × 10 rang). Eski 60 ta intro (Minimal, Cyberpunk, Glass…) olib tashlandi.
+const VP_INTRO_LAYOUT = ["center", "center", "center", "center", "center"];
+function vpIntros(w) {
+  const HUES = w.BGHUE, ST = w.BGSTY.rays, list = [];
+  ST.forEach((stName, si) => HUES.forEach(([h, hn], hi) => {
+    const v = si * 10 + hi, light = [38, 52, 22, 176].includes(h);
+    const id = si === 0 && h === 135 ? "classic" : "vp-rays-" + v;
+    const pal = [w.hsl2hex(h, 92, 56), w.hsl2hex(h, 90, 40), light ? "#FFFFFF" : "#FFD60A", "#FFFFFF", light ? "#1D1D1D" : "#FFFFFF"];
+    list.push([id, stName + ", " + hn, "rays" + si, "vprays:" + v, VP_INTRO_LAYOUT[si], "pop", "cartoon", "white", "rise", "pill", "fade", "head", pal]);
+  }));
+  // «Classic Quiz» (yashil quyosh nurlari) birinchi turadi
+  list.sort((a, b) => (b[0] === "classic") - (a[0] === "classic"));
+  w.IN86 = list; w.IN86_BY = {}; list.forEach(d => { w.IN86_BY[d[0]] = d; });
+  w.IN86_SETS.car = [list, [["all", "Hammasi"]]];
+  const prevBg = w.in86Bg;
+  w.in86Bg = function (c, k, P, u) {
+    const m = /^vprays:(\d+)$/.exec(String(k)); if (!m) return prevBg.apply(this, arguments);
+    const o = [w.ctx, w.W, w.H, w.U, w.BASE];
+    w.ctx = c; w.W = w.IN86_W; w.H = w.IN86_H; w.U = Math.min(w.W, w.H) / 1080; w.BASE = 1;
+    try { c.save(); w.background(u, "rays:" + m[1]); } finally { c.restore(); w.ctx = o[0]; w.W = o[1]; w.H = o[2]; w.U = o[3]; w.BASE = o[4]; }
+  };
+}
+export const introId = id => ow?.IN86_BY?.[id] ? id : "classic";
 
 // Dvigatel hujjatiga tegishli canvas (shriftlar shu hujjatda yuklanadi)
 export function canvas(w, h) { const c = ow.document.createElement("canvas"); c.width = w; c.height = h; return c; }
@@ -131,7 +157,7 @@ export const FONT_STACK = name => `'${name}', 'Luckiest Guy', Impact, 'Segoe UI'
 /* ---------------- intro / huk / outro ---------------- */
 // Intro: eski "IN86" dizaynlari. imgs — savol rasmlari (HTMLImageElement yoki null)
 export function drawIntro(c, id, P, imgs, u, dur) {
-  const d = ow.IN86_BY[id]; if (!d) return;
+  const d = ow.IN86_BY[id] || ow.IN86_BY.classic; if (!d) return;
   const vert = P.settings.ratio === "9:16";
   ow.IN86_W = vert ? 1080 : 1920; ow.IN86_H = vert ? 1920 : 1080;
   const lang = ensureIntroTexts(P);

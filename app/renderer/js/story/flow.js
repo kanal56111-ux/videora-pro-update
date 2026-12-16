@@ -8,7 +8,7 @@ const kitItems = items, kitCats = cats;
 import { Resources } from "../quiz/engine.js";
 import { loadBuffer, durationOf, wavFrom } from "../quiz/audio.js";
 import { cutVoice, transcribeVoice, pace } from "../voicealign.js";
-import { voiceToolsHtml, saveTxt, naturalByName } from "../voicetools.js";
+import { voiceToolsHtml, saveTxt, naturalByName, openSite } from "../voicetools.js";
 import { exportVideo, exportSize, QUALITIES } from "../quiz/export.js";
 import { openFlowDialog, renderFlowRunLine } from "../flow-dialog.js";
 import { generateImages } from "../genimages.js";
@@ -285,6 +285,14 @@ export function openStory(view, P, ctx) {
         const v = vt.dataset.vt;
         if (v === "copy") return copyText(L.map(x => x.ln.text).join("\n"));
         if (v === "txt") return saveTxt((P.name || "hikoya") + " - ovoz matni", L.map(x => x.ln.text).join("\n"));
+        const useOne = async f => { P.voice.mode = "single"; P.voice.single = { url: f.url, name: f.name, dur: await durationOf(f.url) }; save(); render(); await cut(); };
+        const useMany = async fs => {
+          const list = [...fs].sort(naturalByName); let n = 0;
+          for (const [j, x] of L.entries()) { const f = list[j]; if (!f) break; x.ln.clip = { url: f.url, off: 0, dur: await durationOf(f.url), file: f.name }; n++; }
+          if (P.voice.mode === "single") P.voice.mode = "gemini";
+          save(); render(); toast(`${n} ta fayl gaplarga fayl nomi tartibida joylandi — ▶ bilan tekshiring` + (fs.length > L.length ? ` · ${fs.length - L.length} tasi ortib qoldi` : ""));
+        };
+        if (v.startsWith("site:")) return openSite(v.slice(5), { lines: () => L.map(x => x.ln.text), projectId: () => P.id, one: useOne, many: useMany });
         try {
           if (v === "one") { const [f] = await turon.media.import(P.id, "audio", false); if (!f) return; P.voice.mode = "single"; P.voice.single = { url: f.url, name: f.name, dur: await durationOf(f.url) }; save(); render(); await cut(); }
           if (v === "many") {

@@ -492,7 +492,7 @@ ipcMain.handle("media:folder", async (e, projectId, kind) => {
 // Sahifalar interfeys ichidagi <webview> da ochiladi. Foydalanuvchi o'zi rasm yaratadi/tanlaydi;
 // yuklab olingan yoki "Savolga qo'yish" bosilgan rasm loyihaga tushadi va tanlangan savolga qo'yiladi.
 let webTarget = null;
-const WEB_HOSTS = /^https:\/\/([a-z0-9-]+\.)*(labs\.google|flow\.google\.com|google\.com|gstatic\.com|googleusercontent\.com|pinterest\.[a-z.]+|pinimg\.com|bing\.com|bing\.net|chatgpt\.com|openai\.com|oaistatic\.com|oaiusercontent\.com|claude\.ai|anthropic\.com|claudeusercontent\.com)(\/|$)/i;
+const WEB_HOSTS = /^https:\/\/([a-z0-9-]+\.)*(labs\.google|flow\.google\.com|google\.com|gstatic\.com|googleusercontent\.com|pinterest\.[a-z.]+|pinimg\.com|bing\.com|bing\.net|chatgpt\.com|openai\.com|oaistatic\.com|oaiusercontent\.com|claude\.ai|anthropic\.com|claudeusercontent\.com|elevenlabs\.io)(\/|$)/i;
 ipcMain.handle("web:target", (e, projectId) => { webTarget = { wc: e.sender, projectId }; return true; });
 ipcMain.handle("flow:open", (e, projectId) => { webTarget = { wc: e.sender, projectId }; return true; });
 function sendImage(file, name) { if (webTarget && !webTarget.wc.isDestroyed()) webTarget.wc.send("flow:image", { url: dataUrl(file), name }); }
@@ -503,6 +503,14 @@ function setupWebPartitions() {
     ses.setUserAgent(ua);
     ses.on("will-download", (ev, item) => {
       const name = item.getFilename();
+      // AI Studio / ElevenLabs'dan yuklab olingan ovoz — loyihaga saqlanib, ovoz bo'limiga yuboriladi
+      if (webTarget && part === "persist:ai" && /\.(mp3|wav|m4a|ogg|aac|flac|webm)$/i.test(name)) {
+        mediaPath(webTarget.projectId, safeName(name)).then(dest => {
+          item.setSavePath(dest);
+          item.once("done", (_, st) => { if (st === "completed" && webTarget && !webTarget.wc.isDestroyed()) webTarget.wc.send("web:audio", { url: dataUrl(dest), name }); });
+        }).catch(() => item.cancel());
+        return;
+      }
       if (!webTarget || !/\.(png|jpe?g|webp)$/i.test(name)) return;
       mediaPath(webTarget.projectId, safeName(name)).then(dest => {
         item.setSavePath(dest);
