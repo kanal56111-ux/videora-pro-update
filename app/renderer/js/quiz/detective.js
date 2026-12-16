@@ -84,7 +84,7 @@ Qiyinlik darajalari:
 Mantiqni tekshir: dalil rasmda chizsa bo'ladigan narsa bo'lsin (fikr yoki ovoz emas), faqat bitta javob to'g'ri bo'lsin. Oxirida so'ra: «Topishmoqlar shunday bo'lsinmi yoki birini almashtiraymi?» Men o'zgartirish so'rasam — tuzatib, ro'yxatni qayta ko'rsat.
 
 5-qadam — Videora Pro uchun yakuniy javob: men tasdiqlaganimdan keyin quyidagi formatda bitta JSON ber.
-Avval faqat shu bitta jumlani yoz: «Kod blokining yuqori o'ng burchagidagi «Copy» (Nusxalash) tugmasini bosing va Videora Pro'dagi «2. Javobni shu yerga qo'ying» maydoniga qo'ying.»
+Avval faqat shu bitta jumlani yoz: «Videora Pro'da «Javobni olish» tugmasini bosing (yoki kod blokidagi «Copy» tugmasini bosib, javobni Videora Pro'ga qo'ying).»
 Keyin BITTA \`\`\`json kod blokini ber va undan keyin hech narsa yozma. Keyin biror narsani o'zgartirishni so'rasam ham, har safar JSON'ni to'liq, qaytadan ber.
 
 JSON TALABLARI (dastur aynan shuni o'qiydi — buzma)
