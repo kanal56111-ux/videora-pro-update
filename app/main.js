@@ -557,6 +557,9 @@ app.on("web-contents-created", (e, contents) => {
     if (!WEB_HOSTS.test(params.src || "") || !/^persist:(flow|web|ai)$/.test(params.partition || "")) ev.preventDefault();
   });
   if (contents.getType() !== "webview") return;
+  // Tekshiruv: AI oynasidagi (persist:ai) Google so'rovlari xato qaytarsa — manzil, holat, sarlavhalar (cookie/parolsiz)
+  // va javob matni userData/ai-log.txt ga yoziladi. Sababni aniq topish uchun.
+  if (contents.session === session.fromPartition("persist:ai")) aiDebug(contents);
   contents.setWindowOpenHandler(({ url }) => {
     // kirish oynalari: Google, Apple, Microsoft, OpenAI va Firebase (ElevenLabs «Sign in with Google» shu orqali ochiladi)
     if (/accounts\.google\.com|pinterest\.[a-z.]+\/oauth|facebook\.com\/.*oauth|auth\.openai\.com|appleid\.apple\.com|login\.microsoftonline\.com|\.firebaseapp\.com\/__\/auth|elevenlabs\.io\/.*(auth|sign|login)|claude\.ai\/.*(auth|login)/i.test(url)) // kirish oynasi: alohida kichik oyna, o'sha seans bilan
@@ -573,6 +576,35 @@ app.on("web-contents-created", (e, contents) => {
       { label: "Rasmni nusxalash", click: () => contents.copyImageAt(p.x, p.y) }]).popup();
   });
 });
+
+function aiDebug(contents) {
+  const file = path.join(app.getPath("userData"), "ai-log.txt");
+  const log = o => { try { fs.appendFileSync(file, JSON.stringify({ t: new Date().toISOString(), ...o }) + "\n"); if (fs.statSync(file).size > 3e6) fs.writeFileSync(file, ""); } catch {} };
+  const SECRET = /^(cookie|authorization|x-goog-api-key|x-client-data|proxy-authorization|x-goog-authuser|set-cookie)$/i;
+  const clean = h => Object.fromEntries(Object.entries(h || {}).map(([k, v]) => [k, SECRET.test(k) ? "[yashirildi]" : String(v).slice(0, 300)]));
+  const reqs = new Map();
+  try { contents.debugger.attach("1.3"); } catch { return; }
+  contents.debugger.sendCommand("Network.enable").catch(() => {});
+  contents.debugger.on("message", async (e, method, p) => {
+    try {
+      if (method === "Network.requestWillBeSent" && /google|gstatic/.test(p.request.url)) reqs.set(p.requestId, { url: p.request.url, method: p.request.method, headers: clean(p.request.headers), post: (p.request.postData || "").slice(0, 600) });
+      else if (method === "Network.requestWillBeSentExtraInfo" && reqs.has(p.requestId)) reqs.get(p.requestId).extra = clean(p.headers);
+      else if (method === "Network.responseReceived" && reqs.has(p.requestId)) { const r = reqs.get(p.requestId); r.status = p.response.status; r.resHeaders = clean(p.response.headers); }
+      else if (method === "Network.loadingFinished" && reqs.has(p.requestId)) {
+        const r = reqs.get(p.requestId); reqs.delete(p.requestId);
+        if (r.status >= 400 || /GenerateContent|generateContent|Speech|tts/i.test(r.url)) {
+          let body = ""; try { body = (await contents.debugger.sendCommand("Network.getResponseBody", { requestId: p.requestId })).body.slice(0, 2000); } catch {}
+          log({ kind: "http", ...r, body });
+        }
+      } else if (method === "Network.loadingFailed" && reqs.has(p.requestId)) { const r = reqs.get(p.requestId); reqs.delete(p.requestId); log({ kind: "failed", url: r.url, method: r.method, error: p.errorText, blocked: p.blockedReason, cors: p.corsErrorStatus }); }
+    } catch {}
+  });
+  contents.on("console-message", (e, ...a) => {
+    const level = a.length ? a[0] : e.level, message = a.length ? a[1] : e.message, src = a.length ? a[3] : e.sourceId;
+    if (level >= 2 || level === "error" || level === "warning") log({ kind: "console", level, message: String(message).slice(0, 800), src: String(src || "").slice(0, 200) });
+  });
+  contents.on("did-navigate", (e, url) => log({ kind: "nav", url, ua: contents.getUserAgent() }));
+}
 
 function wav(pcm, rate, channels = 1) {
   const h = Buffer.alloc(44);
