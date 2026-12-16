@@ -42,16 +42,19 @@ const VP_ANIM = ["pop", "drop", "zoom", "slide", "rise", "track"];
 function vpIntros(w) {
   const HUES = w.BGHUE, ST = w.BGSTY.rays, list = [];
   ST.forEach((stName, si) => HUES.forEach(([h, hn], hi) => {
-    const v = si * 10 + hi, n = si * 7 + hi * 3, light = [38, 52, 22, 176].includes(h);
+    const v = si * 10 + hi, n = si * 7 + hi * 3, light = w.in86Lum(w.hsl2hex(h, 92, 56)) >= 0.55;   // fon yorqinligi o'lchanadi (yashil, firuza, sariq, apelsin, limon, moviy — och)
     const id = si === 0 && h === 135 ? "classic" : "vp-rays-" + v;
     // och fonlarda (sariq, limon, apelsin, firuza) oq yozuv ko'rinmaydi: plashka faqat yo'q yoki yaltiroq, matn to'q rangda
     const plate = id === "classic" ? "none" : light ? (v % 2 ? "glossy" : "none") : VP_PLATE[(v * 3 + si) % VP_PLATE.length];
-    let acc = light ? ["#C2185B", "#1E40AF", "#6D28D9", "#B91C1C"][v % 4] : VP_TITLE[n % VP_TITLE.length];
-    const txt = plate === "glossy" ? "#0D1B4C" : light ? "#1A1A1A" : "#FFFFFF";
-    const pal = [w.hsl2hex(h, 92, 56), w.hsl2hex(h, 90, 40), id === "classic" ? "#FFD60A" : acc, id === "classic" ? "#FFFFFF" : txt, light ? "#1D1D1D" : "#FFFFFF"];
+    // ranglar fonga mos: och fonda yozuv — fon rangining to'q tusi, ajratilgan so'z — oq (to'q chiziq bilan);
+    // to'q fonda yozuv oq, ajratilgan so'z — fonga qarama-qarshi yorqin rang
+    const BRIGHT = VP_TITLE.filter(c => c !== "#FFFFFF");
+    let acc = light ? "#FFFFFF" : BRIGHT[(n + (h > 180 && h < 280 ? 1 : 0)) % BRIGHT.length];
+    const txt = plate === "glossy" ? "#0D1B4C" : light ? w.hsl2hex(h, 85, 17) : "#FFFFFF";
+    const pal = [w.hsl2hex(h, 92, 56), w.hsl2hex(h, 90, 40), id === "classic" ? "#FFD60A" : acc, id === "classic" ? "#FFFFFF" : txt, light ? w.hsl2hex(h, 85, 17) : "#FFFFFF"];
     const ex0 = VP_PLATEC[(v + si) % VP_PLATEC.length]; if (plate === "glossy") pal[2] = ex0;
     const ex = { font: id === "classic" ? "Luckiest Guy" : VP_FONTS[(v * 5 + 3) % VP_FONTS.length], plate, pc: VP_PLATEC[(v + si) % VP_PLATEC.length] };
-    const tst = id === "classic" ? "cartoon" : plate === "glossy" ? "clean" : VP_TST[(v + 2 * si) % VP_TST.length];
+    const tst = id === "classic" ? "cartoon" : plate === "glossy" ? "clean" : light ? (v % 2 ? "italic" : "cartoon") : VP_TST[(v + 2 * si) % VP_TST.length];
     list.push([id, stName + ", " + hn, "rays" + si, "vprays:" + v,
       id === "classic" ? "center" : VP_LAY[(v * 2 + si) % VP_LAY.length], id === "classic" ? "pop" : VP_ANIM[v % VP_ANIM.length],
       tst, id === "classic" ? "white" : VP_CARD[(v + hi) % VP_CARD.length], "rise",
