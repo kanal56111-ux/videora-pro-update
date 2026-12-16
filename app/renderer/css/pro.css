@@ -370,3 +370,10 @@ html.mobile .topbar .brand img { height: 40px; }
 .vp-ext { margin: auto; max-width: 520px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 30px; }
 .vp-ext > svg { width: 46px; height: 46px; color: #b794ff; } .vp-ext h3 { margin: 0; font-size: 22px; }
 .vp-ext ol { text-align: left; color: var(--muted); line-height: 1.9; margin: 0; padding-left: 20px; }
+/* Savol variantlari — eski Videora kabi binafsha fon */
+.qopt { background: linear-gradient(90deg, #7b5cff, #b05cf5); border-color: transparent; box-shadow: 0 4px 14px rgba(124,58,237,.3); }
+.qopt.ok { border-color: #34d399; box-shadow: inset 0 0 0 2px #34d399, 0 4px 14px rgba(124,58,237,.3); }
+.qopt b { color: rgba(255,255,255,.85); }
+.qopt .input { color: #fff; font-weight: 600; }
+.qopt .input::placeholder { color: rgba(255,255,255,.6); }
+.qopt input[type=radio] { accent-color: #34d399; }
