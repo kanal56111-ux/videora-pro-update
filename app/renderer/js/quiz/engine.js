@@ -63,6 +63,66 @@ const AUTO_TR = ["fade", "fadeblack", "blurfade", "zoomin", "lightleak", "slideL
 // L.transAt[k] — shu sahnaga alohida tanlangan o'tish; bo'lmasa umumiy L.trans
 export const transFor = (L, k) => { const v = L.transAt?.[k] ?? L.trans; return v === "auto" ? AUTO_TR[(k * 7 + 3) % AUTO_TR.length] : v; };
 
+/* ---------------- javob variantlari dizaynlari ---------------- */
+export const OPT_STYLES = [["plain", "Oddiy"], ["gloss", "Yaltiroq"], ["candy", "Rangli"], ["dark", "Qora-oltin"], ["sticker", "Stiker"], ["grad", "Gradient"], ["neon", "Neon"], ["outline", "Ramka"]];
+const OPT_C = ["#E53935", "#1E88E5", "#FB8C00", "#43A047"];
+const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = c => Math.max(0, Math.min(255, Math.round(c + (k > 0 ? (255 - c) * k : c * k)))); return "#" + [n >> 16 & 255, n >> 8 & 255, n & 255].map(f).map(x => x.toString(16).padStart(2, "0")).join(""); };
+export function drawOption(g, st, i, text, x, y, w, h, win, fam, v) {
+  const R = st === "sticker" ? 18 : st === "dark" ? 16 : h / 2 > 40 ? 40 : h / 2, oc = OPT_C[i % 4];
+  const cr = h * .32, cx = x + 22 + cr, cy = y + h / 2;
+  let txtCol = "#1b1340", letBg = "#7c5cff", letCol = "#fff", upper = false;
+  g.save();
+  if (win) {
+    g.shadowColor = "rgba(0,0,0,.3)"; g.shadowOffsetY = 8; rr(g, x, y, w, h, R); g.fillStyle = "#2fbf7a"; g.fill(); g.shadowColor = "transparent";
+    rr(g, x, y, w, h, R); g.lineWidth = 6; g.strokeStyle = "#fff"; g.stroke(); txtCol = "#fff"; letBg = "#fff"; letCol = "#2fbf7a";
+  } else if (st === "gloss") {
+    g.shadowColor = "rgba(0,0,0,.35)"; g.shadowBlur = 10; g.shadowOffsetY = 8;
+    let gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, "#ffffff"); gr.addColorStop(.55, "#eef1f8"); gr.addColorStop(1, "#c9d0e2");
+    rr(g, x, y, w, h, R); g.fillStyle = gr; g.fill(); g.shadowColor = "transparent";
+    rr(g, x, y, w, h, R); g.lineWidth = 5; g.strokeStyle = "#9aa6c4"; g.stroke();
+    rr(g, x + 10, y + 6, w - 20, h * .42, R * .8); g.fillStyle = "rgba(255,255,255,.75)"; g.fill();
+    txtCol = "#0D1B4C"; letBg = oc; upper = true;
+  } else if (st === "candy") {
+    let gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, shade(oc, .25)); gr.addColorStop(1, shade(oc, -.25));
+    g.shadowColor = "rgba(0,0,0,.35)"; g.shadowOffsetY = 8; rr(g, x, y, w, h, R); g.fillStyle = gr; g.fill(); g.shadowColor = "transparent";
+    rr(g, x, y, w, h, R); g.lineWidth = 5; g.strokeStyle = "rgba(255,255,255,.85)"; g.stroke();
+    rr(g, x + 12, y + 6, w - 24, h * .38, R * .8); g.fillStyle = "rgba(255,255,255,.25)"; g.fill();
+    txtCol = "#fff"; letBg = "#fff"; letCol = oc; upper = true;
+  } else if (st === "dark") {
+    let gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, "#1d2340"); gr.addColorStop(1, "#0b0f22");
+    g.shadowColor = "rgba(0,0,0,.5)"; g.shadowBlur = 14; g.shadowOffsetY = 6; rr(g, x, y, w, h, R); g.fillStyle = gr; g.fill(); g.shadowColor = "transparent";
+    rr(g, x, y, w, h, R); g.lineWidth = 4; g.strokeStyle = "#E7C35A"; g.stroke();
+    txtCol = "#FFFFFF"; letBg = "#E7C35A"; letCol = "#1d2340"; upper = true;
+  } else if (st === "sticker") {
+    g.translate(x + w / 2, cy); g.rotate((i % 2 ? 1 : -1) * 0.012); g.translate(-(x + w / 2), -cy);
+    rr(g, x + 6, y + 8, w, h, R); g.fillStyle = "#111"; g.fill();
+    rr(g, x, y, w, h, R); g.fillStyle = "#FFFDF5"; g.fill(); g.lineWidth = 6; g.strokeStyle = "#111"; g.stroke();
+    txtCol = "#111"; letBg = "#FFD60A"; letCol = "#111"; upper = true;
+  } else if (st === "grad") {
+    let gr = g.createLinearGradient(x, 0, x + w, 0); gr.addColorStop(0, "#7B2FF7"); gr.addColorStop(1, "#F107A3");
+    g.shadowColor = "rgba(0,0,0,.35)"; g.shadowOffsetY = 8; rr(g, x, y, w, h, R); g.fillStyle = gr; g.fill(); g.shadowColor = "transparent";
+    txtCol = "#fff"; letBg = "rgba(255,255,255,.95)"; letCol = "#7B2FF7"; upper = true;
+  } else {
+    const fill = st === "neon" ? "rgba(10,0,30,.65)" : st === "outline" ? "rgba(255,255,255,.06)" : "#ffffff";
+    g.shadowColor = st === "neon" ? "#29f0ff" : "rgba(0,0,0,.3)"; g.shadowBlur = st === "neon" ? 28 : 0; g.shadowOffsetY = st === "neon" ? 0 : 8;
+    rr(g, x, y, w, h, 28); g.fillStyle = fill; g.fill(); g.shadowColor = "transparent"; g.shadowBlur = 0; g.shadowOffsetY = 0;
+    if (st !== "plain") { rr(g, x, y, w, h, 28); g.lineWidth = 6; g.strokeStyle = st === "neon" ? "#29f0ff" : "#fff"; g.stroke(); txtCol = "#fff"; }
+  }
+  // harf doirasi
+  g.shadowColor = "transparent";
+  if (!win && (st === "gloss" || st === "candy")) { g.beginPath(); g.arc(cx, cy, cr + 5, 0, Math.PI * 2); g.fillStyle = "#fff"; g.fill(); }
+  if (!win && st === "sticker") { g.beginPath(); g.arc(cx, cy, cr + 4, 0, Math.PI * 2); g.fillStyle = "#111"; g.fill(); }
+  g.beginPath(); g.arc(cx, cy, cr, 0, Math.PI * 2);
+  if (!win && st === "gloss") { const rg = g.createRadialGradient(cx - cr * .3, cy - cr * .4, cr * .1, cx, cy, cr); rg.addColorStop(0, shade(oc, .45)); rg.addColorStop(1, shade(oc, -.2)); g.fillStyle = rg; } else g.fillStyle = letBg;
+  g.fill();
+  g.fillStyle = letCol; g.font = `900 ${cr * 1.15}px "Segoe UI", sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("ABCD"[i], cx, cy + 2);
+  const t2 = upper ? String(text).toLocaleUpperCase() : text, tx = cx + cr + 24, tw = x + w - 24 - tx;
+  let fs = v ? 54 : 48; g.font = `${fs}px ${fam}`;
+  while (fs > 24 && g.measureText(t2).width > tw) { fs -= 2; g.font = `${fs}px ${fam}`; }
+  g.textAlign = "left"; g.fillStyle = txtCol; g.fillText(t2, tx, cy + 3);
+  g.restore();
+}
+
 /* ---------------- sahnalar rejasi ---------------- */
 export function buildPlan(P) {
   const L = P.look, scenes = [], events = [], voices = [];
@@ -375,17 +435,7 @@ function drawQuestion(sc, l, t, P, plan, res) {
     g.save();
     if (reveal && ok) { const cx = O.x + O.w / 2, cy = y + O.row / 2, s = 1 + .05 * Math.min(1, (t - sc.js) / .2); g.translate(cx, cy); g.scale(s, s); g.translate(-cx, -cy); }
     if (reveal && !ok) g.globalAlpha *= .42;
-    const fill = reveal && ok ? "#2fbf7a" : L.opt === "neon" ? "rgba(10,0,30,.65)" : L.opt === "outline" ? "rgba(255,255,255,.06)" : "#ffffff";
-    g.save(); g.shadowColor = L.opt === "neon" && !(reveal && ok) ? "#29f0ff" : "rgba(0,0,0,.3)"; g.shadowBlur = L.opt === "neon" ? 28 : 0; g.shadowOffsetY = L.opt === "neon" ? 0 : 8;
-    rr(g, O.x, y, O.w, O.row, 28); g.fillStyle = fill; g.fill(); g.restore();
-    if (L.opt !== "plain") { rr(g, O.x, y, O.w, O.row, 28); g.lineWidth = 6; g.strokeStyle = reveal && ok ? "#fff" : L.opt === "neon" ? "#29f0ff" : "#fff"; g.stroke(); }
-    const cr = O.row * .3, cx = O.x + 26 + cr, cy = y + O.row / 2;
-    g.beginPath(); g.arc(cx, cy, cr, 0, Math.PI * 2); g.fillStyle = reveal && ok ? "#fff" : "#7c5cff"; g.fill();
-    g.fillStyle = reveal && ok ? "#2fbf7a" : "#fff"; g.font = `900 ${cr * 1.15}px "Segoe UI", sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("ABC"[i], cx, cy + 2);
-    const tx = cx + cr + 24, tw = O.x + O.w - 24 - tx;
-    let fs = v ? 54 : 48; g.font = `${fs}px ${fam}`;
-    while (fs > 24 && g.measureText(text).width > tw) { fs -= 2; g.font = `${fs}px ${fam}`; }
-    g.textAlign = "left"; g.fillStyle = (reveal && ok) || L.opt !== "plain" ? "#fff" : "#1b1340"; g.fillText(text, tx, cy + 3);
+    drawOption(g, L.opt, i, text, O.x, y, O.w, O.row, reveal && ok, fam, v);
     g.restore();
   });
   g.restore();

@@ -2,7 +2,7 @@
 // Materiallar eski Turon Gold dvigatelidan (oldkit): galereya rasmlari o'sha dvigatelning o'zi chizadi.
 import { $, $$, esc, icon, toast, errorText, fmt, modal, paintIcons } from "../ui.js";
 import { t } from "../i18n.js";
-import { CAT, A, liveOf, liveName, buildPlan, sceneIndex, sceneAt, drawFrame, boxes, baseSize, Resources, tf, BG_VARY, CHAR_VARY, liveIdsUsed } from "./engine.js";
+import { CAT, A, liveOf, liveName, buildPlan, sceneIndex, sceneAt, drawFrame, boxes, baseSize, Resources, tf, BG_VARY, CHAR_VARY, liveIdsUsed, OPT_STYLES } from "./engine.js";
 import { loadKit, K, canvas as kitCanvas, gal, items, cats, thumb, introThumb, drawHook, drawOutro, sfxPreview, musicPreview, musicStop, sfxLabel, loadFont, kitWait } from "./oldkit.js";
 import { Player, sfxPeaks, musicPeaks, drawWave, prepareAudio } from "./audio.js";
 import { exportVideo, exportSize, QUALITIES } from "./export.js";
@@ -325,7 +325,7 @@ export function openStudio(body, state) {
           <div class="p-sec"><button class="btn danger wide" data-cmtoff>${icon("trash")} Stikerni o'chirish</button></div>` + common("cmt");
       } else if (el === "options") {
         h = `<div class="p-head"><div><h3>Javob variantlari</h3><p>To'g'ri javob yashil bo'ladi</p></div></div>
-          <div class="p-sec"><h4>Ko'rinishi</h4>${seg("opt", L.opt, [["plain", "Oddiy"], ["neon", "Neon"], ["outline", "Oq ramka"]])}</div>
+          <div class="p-sec"><h4>Ko'rinishi</h4>${seg("opt", L.opt, OPT_STYLES)}</div>
           <div class="p-sec"><div class="p-row"><label>To'g'ri javob belgisi</label>${sw("show:mark", !L.hide?.mark)}</div><div class="p-row"><label>«CORRECT!» yozuvi</label>${sw("show:correct", !L.hide?.correct)}</div></div>` + common("options");
       } else if (el === "question" || el === "image") {
         const it = sceneAt(plan, S.t).it;
@@ -339,7 +339,7 @@ export function openStudio(body, state) {
       } else {
         h = `<div class="p-head"><div><h3>${t("Video")}</h3><p>${plan.items.length} savol · ${fmt(plan.total, false)}</p></div></div>
           <div class="p-sec"><h4>Taymer (soniya)</h4>${seg("T", L.T, [[3, "3"], [5, "5"], [10, "10"], [15, "15"], [20, "20"]])}</div>
-          <div class="p-sec"><h4>Javob ko'rinishi</h4>${seg("opt", L.opt, [["plain", "Oddiy"], ["neon", "Neon"], ["outline", "Ramka"]])}</div>
+          <div class="p-sec"><h4>Javob ko'rinishi</h4>${seg("opt", L.opt, OPT_STYLES)}</div>
           <div class="p-sec"><h4>Balandlik</h4><label class="lbl-sm">Diktor</label>${slider("voice", L.vol.voice, 0, 150)}<label class="lbl-sm">${t("Musiqa")}</label>${slider("music", L.vol.music, 0, 100)}<label class="lbl-sm">Effektlar</label>${slider("sfx", L.vol.sfx, 0, 100)}</div>
           <div class="p-sec"><h4>Kanal nomi</h4><div class="p-row"><input class="input" data-text="wmText" value="${esc(L.wmText)}" maxlength="40">${sw("showWm", L.showWm)}</div></div>
           <div class="p-sec"><div class="kbd-help">Videodagi narsani bosing — chapda uning ro'yxati, o'ngda sozlamalari ochiladi.<br><kbd>Probel</kbd> ko'rish · <kbd>←</kbd><kbd>→</kbd> 1 soniya</div></div>`;

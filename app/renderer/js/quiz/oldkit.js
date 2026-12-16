@@ -28,27 +28,71 @@ export function loadKit() {
 }
 export const K = () => ow;
 
-// Videora Pro intro to'plami: hammasi «Classic Quiz» uslubida, fon — savollardagi «Quyosh nurlari» fonlarining o'zi
-// (5 xil nur × 10 rang). Eski 60 ta intro (Minimal, Cyberpunk, Glass…) olib tashlandi.
-const VP_INTRO_LAYOUT = ["center", "center", "center", "center", "center"];
+// Videora Pro intro to'plami: fon — savollardagi «Quyosh nurlari» fonlari (5 xil nur × 10 rang).
+// Har biri boshqacha: shrift, sarlavha rangi, sarlavha ortidagi plashka, kartochka va kichik yozuv uslubi har xil.
+const VP_FONTS = ["Luckiest Guy", "Bangers", "Lilita One", "Titan One", "Bungee", "Russo One", "Anton", "Bowlby One", "Paytone One", "Sigmar One", "Rowdies", "Carter One", "Chango", "Bebas Neue"];
+const VP_TITLE = ["#FFD60A", "#FFFFFF", "#00E5FF", "#FFE45C", "#FFFFFF", "#B9FF4F", "#FFFFFF", "#FF9DE2"];
+const VP_PLATE = ["none", "banner", "ribbon", "glossy", "stripe", "box", "banner", "ribbon", "glossy", "box"];
+const VP_PLATEC = ["#E53935", "#1E40AF", "#111827", "#7C3AED", "#059669", "#DB2777", "#F97316", "#0EA5E9"];
+const VP_TST = ["cartoon", "italic", "cartoon", "shadow", "gold", "cartoon", "metal", "italic"];
+const VP_SUB = ["pill", "tag", "chips", "line", "pill", "plain", "tag"];
+const VP_CARD = ["white", "polaroid", "white", "dark", "glass", "white"];
+const VP_LAY = ["center", "float", "gallery", "center", "persp", "mag", "center"];
+const VP_ANIM = ["pop", "drop", "zoom", "slide", "rise", "track"];
 function vpIntros(w) {
   const HUES = w.BGHUE, ST = w.BGSTY.rays, list = [];
   ST.forEach((stName, si) => HUES.forEach(([h, hn], hi) => {
-    const v = si * 10 + hi, light = [38, 52, 22, 176].includes(h);
+    const v = si * 10 + hi, n = si * 7 + hi * 3, light = [38, 52, 22, 176].includes(h);
     const id = si === 0 && h === 135 ? "classic" : "vp-rays-" + v;
-    const pal = [w.hsl2hex(h, 92, 56), w.hsl2hex(h, 90, 40), light ? "#FFFFFF" : "#FFD60A", "#FFFFFF", light ? "#1D1D1D" : "#FFFFFF"];
-    list.push([id, stName + ", " + hn, "rays" + si, "vprays:" + v, VP_INTRO_LAYOUT[si], "pop", "cartoon", "white", "rise", "pill", "fade", "head", pal]);
+    // och fonlarda (sariq, limon, apelsin, firuza) oq yozuv ko'rinmaydi: plashka faqat yo'q yoki yaltiroq, matn to'q rangda
+    const plate = id === "classic" ? "none" : light ? (v % 2 ? "glossy" : "none") : VP_PLATE[(v * 3 + si) % VP_PLATE.length];
+    let acc = light ? ["#C2185B", "#1E40AF", "#6D28D9", "#B91C1C"][v % 4] : VP_TITLE[n % VP_TITLE.length];
+    const txt = plate === "glossy" ? "#0D1B4C" : light ? "#1A1A1A" : "#FFFFFF";
+    const pal = [w.hsl2hex(h, 92, 56), w.hsl2hex(h, 90, 40), id === "classic" ? "#FFD60A" : acc, id === "classic" ? "#FFFFFF" : txt, light ? "#1D1D1D" : "#FFFFFF"];
+    const ex0 = VP_PLATEC[(v + si) % VP_PLATEC.length]; if (plate === "glossy") pal[2] = ex0;
+    const ex = { font: id === "classic" ? "Luckiest Guy" : VP_FONTS[(v * 5 + 3) % VP_FONTS.length], plate, pc: VP_PLATEC[(v + si) % VP_PLATEC.length] };
+    const tst = id === "classic" ? "cartoon" : plate === "glossy" ? "clean" : VP_TST[(v + 2 * si) % VP_TST.length];
+    list.push([id, stName + ", " + hn, "rays" + si, "vprays:" + v,
+      id === "classic" ? "center" : VP_LAY[(v * 2 + si) % VP_LAY.length], id === "classic" ? "pop" : VP_ANIM[v % VP_ANIM.length],
+      tst, id === "classic" ? "white" : VP_CARD[(v + hi) % VP_CARD.length], "rise",
+      id === "classic" ? "pill" : VP_SUB[(v * 3 + 1) % VP_SUB.length], "fade", "head", pal, ex]);
   }));
-  // «Classic Quiz» (yashil quyosh nurlari) birinchi turadi
   list.sort((a, b) => (b[0] === "classic") - (a[0] === "classic"));
   w.IN86 = list; w.IN86_BY = {}; list.forEach(d => { w.IN86_BY[d[0]] = d; });
   w.IN86_SETS.car = [list, [["all", "Hammasi"]]];
+  [...new Set(list.map(d => d[13].font))].forEach(f => { try { w.loadFont(f); } catch {} });
   const prevBg = w.in86Bg;
   w.in86Bg = function (c, k, P, u) {
     const m = /^vprays:(\d+)$/.exec(String(k)); if (!m) return prevBg.apply(this, arguments);
     const o = [w.ctx, w.W, w.H, w.U, w.BASE];
     w.ctx = c; w.W = w.IN86_W; w.H = w.IN86_H; w.U = Math.min(w.W, w.H) / 1080; w.BASE = 1;
     try { c.save(); w.background(u, "rays:" + m[1]); } finally { c.restore(); w.ctx = o[0]; w.W = o[1]; w.H = o[2]; w.U = o[3]; w.BASE = o[4]; }
+  };
+  // Sarlavha ortidagi plashka (banner, lenta, yaltiroq, chiziq, quti)
+  const prevTitle = w.in86Title;
+  w.in86Title = function (c, p, d, P, text, x, y, maxW, px, align, u, t0, maxLines) {
+    const ex = d[13];
+    if (ex && ex.plate && ex.plate !== "none") {
+      try {
+        let size = px, L;
+        for (let tr = 0; tr < 9; tr++) { c.font = w.in86Font(p, d, size); L = w.gcWrap(c, w.gcTok(text), maxW); if (L.lines.length <= (maxLines || 3)) break; size = Math.round(size * 0.9); }
+        const lw = Math.max(...L.lines.map(l => l.reduce((a, t, i) => a + t.mw + (i && !t.glue ? L.sp : 0), 0)));
+        const lh = 1.1 * size, hh = L.lines.length * lh + size * 0.55, ww = lw + size * 1.1;
+        const cx = align === "left" ? x + lw / 2 : x, a = w.gcEO((u - t0 + 0.15) / 0.45);
+        if (a > 0) {
+          c.save(); c.globalAlpha *= a; c.translate(cx, y); c.scale(0.85 + 0.15 * a, 0.85 + 0.15 * a);
+          const X = -ww / 2, Y = -hh / 2, pc = ex.pc;
+          c.shadowColor = "rgba(0,0,0,.35)"; c.shadowBlur = 24; c.shadowOffsetY = 10;
+          if (ex.plate === "banner") { w.gcRR(c, X, Y, ww, hh, hh * 0.22); c.fillStyle = pc; c.fill(); c.shadowColor = "transparent"; c.lineWidth = 8; c.strokeStyle = "rgba(255,255,255,.95)"; c.stroke(); }
+          else if (ex.plate === "ribbon") { const k = hh * 0.35; c.beginPath(); c.moveTo(X - k, Y); c.lineTo(X + ww + k, Y); c.lineTo(X + ww, Y + hh / 2); c.lineTo(X + ww + k, Y + hh); c.lineTo(X - k, Y + hh); c.lineTo(X, Y + hh / 2); c.closePath(); c.fillStyle = pc; c.fill(); c.shadowColor = "transparent"; c.fillStyle = "rgba(0,0,0,.18)"; c.fillRect(X, Y + hh * 0.82, ww, hh * 0.18); }
+          else if (ex.plate === "glossy") { const g = c.createLinearGradient(0, Y, 0, Y + hh); g.addColorStop(0, "#FFFFFF"); g.addColorStop(0.55, "#EEF1F8"); g.addColorStop(1, "#C9D0E2"); w.gcRR(c, X, Y, ww, hh, hh / 2); c.fillStyle = g; c.fill(); c.shadowColor = "transparent"; c.lineWidth = 6; c.strokeStyle = pc; c.stroke(); w.gcRR(c, X + 14, Y + 8, ww - 28, hh * 0.4, hh * 0.2); c.fillStyle = "rgba(255,255,255,.7)"; c.fill(); }
+          else if (ex.plate === "stripe") { c.shadowColor = "transparent"; c.fillStyle = "rgba(0,0,0,.42)"; c.fillRect(-w.IN86_W, Y, w.IN86_W * 2, hh); c.fillStyle = pc; c.fillRect(-w.IN86_W, Y - 8, w.IN86_W * 2, 8); c.fillRect(-w.IN86_W, Y + hh, w.IN86_W * 2, 8); }
+          else if (ex.plate === "box") { w.gcRR(c, X, Y, ww, hh, 18); c.fillStyle = "rgba(10,8,30,.82)"; c.fill(); c.shadowColor = pc; c.shadowBlur = 26; c.shadowOffsetY = 0; c.lineWidth = 7; c.strokeStyle = pc; c.stroke(); }
+          c.restore();
+        }
+      } catch (e) { /* plashka chizilmasa ham sarlavha chiqadi */ }
+    }
+    return prevTitle.apply(this, arguments);
   };
 }
 export const introId = id => ow?.IN86_BY?.[id] ? id : "classic";
@@ -161,7 +205,7 @@ export function drawIntro(c, id, P, imgs, u, dur) {
   const vert = P.settings.ratio === "9:16";
   ow.IN86_W = vert ? 1080 : 1920; ow.IN86_H = vert ? 1920 : 1080;
   const lang = ensureIntroTexts(P);
-  const p = { sub: "car", set: { introT: P.introTitle || P.name, introS: (INTRO_TX[P.settings.lang] || INTRO_TX.en).tag, introC: "", lang, ar: P.settings.ratio, n: P.questions.length, timer: P.look.T, sec: P.look.T }, qs: P.questions };
+  const p = { sub: "car", set: { fontH: d[13]?.font || undefined, introT: P.introTitle || P.name, introS: (INTRO_TX[P.settings.lang] || INTRO_TX.en).tag, introC: "", lang, ar: P.settings.ratio, n: P.questions.length, timer: P.look.T, sec: P.look.T }, qs: P.questions };
   const A = { car: {} }, list = [];
   // Introdagi «?» belgisi logoni yopishi kerak: savolda belgilangan logo joyi (q.mask) beriladi.
   // Avval berilmasdi — belgi har rasmda bir xil nuqtaga (o'rtadan pastroq) tushib, mashinaning turli joyida turib qolardi.

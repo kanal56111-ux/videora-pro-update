@@ -365,3 +365,4 @@ html.mobile .topbar .brand img { height: 40px; }
 #vpText { flex: 1; resize: none; font-size: 13px; line-height: 1.45; }
 .vio-h { display: flex; align-items: center; justify-content: space-between; }
 .vio-t { margin: 6px 0; }
+[data-seg2="opt"].seg.full { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; } [data-seg2="opt"].seg.full button { white-space: nowrap; }
