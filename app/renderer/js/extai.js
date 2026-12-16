@@ -188,11 +188,13 @@ export function openVoicePanel(id, text, projectId, onFiles) {
     </div>
     <div class="aip-card"><div class="aip-head">
       <div class="seg sm" id="vpTabs">${VOICE_SITES.map(([k, n]) => `<button data-vps="${k}" class="${k === id ? "on" : ""}">${n}</button>`).join("")}</div>
-      <span class="aip-hint">Matnni qo'ying → ovoz yarating → «Download»</span><span class="grow"></span>
+      <span class="aip-hint" id="vpHint">Matnni qo'ying → ovoz yarating → «Download»</span><span class="grow"></span>
+      <button class="btn sm" id="vpExt" title="Saytni oddiy brauzeringizda ochish">${icon("ext")} Brauzerda ochish</button>
       <button class="icon-btn" id="aipX" title="Yopish">${icon("x")}</button></div>
     <webview id="aipWv" src="${esc(site(id)[2])}" partition="persist:ai" allowpopups></webview></div>`;
   document.body.appendChild(el);
   const wv = el.querySelector("#aipWv");
+  let cur = id;
   try { turon.flow.target?.(projectId); } catch {}
   let off = null;
   const done = files => { try { off?.(); } catch {} closeAIPanel(); onFiles(files); };
@@ -200,7 +202,8 @@ export function openVoicePanel(id, text, projectId, onFiles) {
   const prevClose = closeAIPanel;
   el.onclick = async e => {
     const tb = e.target.closest("[data-vps]");
-    if (tb) { el.querySelectorAll("[data-vps]").forEach(b => b.classList.toggle("on", b === tb)); copyText(text); wv.loadURL(site(tb.dataset.vps)[2]); return; }
+    if (tb) { cur = tb.dataset.vps; el.querySelectorAll("[data-vps]").forEach(b => b.classList.toggle("on", b === tb)); copyText(text); wv.loadURL(site(cur)[2]); return; }
+    if (e.target.closest("#vpExt")) { copyText(text); turon.shell.open(site(cur)[2]); el.querySelector("#vpSt").textContent = "Brauzerda ochildi — yuklab olgan faylingizni «Ovozni qo'yish» bilan tanlang"; return; }
     if (e.target.closest("#aipX")) { try { off?.(); } catch {} return prevClose(); }
     if (e.target.closest("#vpCopy")) return copyText(text);
     if (e.target.closest("#vpDrop")) {
