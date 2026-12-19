@@ -7,7 +7,7 @@ import { loadKit, items as kitItems, musicPreview, musicStop } from "../quiz/old
 import { wavFrom } from "../quiz/audio.js";
 import { exportVideo, QUALITIES } from "../quiz/export.js";
 import { generateImages } from "../genimages.js";
-import { externalAI } from "../extai.js";
+import { externalAI, openAI } from "../extai.js";
 import { openFlowDialog, renderFlowRunLine } from "../flow-dialog.js";
 import { keyCached } from "./key.js";
 import { runFree } from "../freeimg.js";
@@ -30,7 +30,7 @@ const TOPICS = [["", "AI o'zi tanlasin"], ["future versions of wild animals (yea
   ["insects and spiders", "Hasharotlar"], ["creatures from other planets", "Boshqa sayyoraliklar"], ["robot animals", "Robot hayvonlar"], ["sky giants and flying beasts", "Osmon gigantlari"], ["original mythical beasts (no existing characters)", "Afsonaviy maxluqlar"]];
 export function newMonsterProject() {
   return { id: uid(), version: 3, kind: "monster", template: "monster", topic: "creatures", name: "Monster Size", step: "topic",
-    settings: { ratio: "16:9", lang: "uz", count: 30, subject: "", per: 6 }, items: [], look: { music: "file-4", musVol: 50, bg: "sky", chan: "", titleOn: true }, yt: null, export: { quality: "1080p" } };
+    settings: { ratio: "16:9", lang: "uz", count: 30, subject: "", per: 6 }, items: [], look: { music: "file-4", musVol: 50, bg: "sky", chan: "", titleOn: true, speed: "mid", m9: { myst: true } }, yt: null, export: { quality: "1080p" } };
 }
 // Comparison (Kampirish): haqiqiy narsalarni haqiqiy o'lchami bilan taqqoslash — Monster dvigatelida
 export const COMPARE_TOPICS = [
@@ -49,7 +49,7 @@ export function newComparisonProject(topicId = "animals") {
   return p;
 }
 // Videora Monster'dagi qo'shimcha sozlamalar (dvigateldagi MN9) — har bir loyihada o'zi saqlanadi
-const M9DEF = { big: 1.5, tf: 1.4, key: true, flag: true, min: 5, hook: true, htxt: "In this video…", ttxt: "" };
+const M9DEF = { big: 1.5, tf: 1.4, key: true, flag: true, min: 5, hook: true, htxt: "In this video…", ttxt: "", myst: false };
 const m9 = P => { const d = P.look.m9 || (P.look.m9 = {}); for (const k in M9DEF) if (d[k] === undefined) d[k] = M9DEF[k]; return d; };
 // Loyihani dvigatelga yuklash. extra: { bg: Image|null, mus: Blob|null } — o'z fonim va o'z musiqam
 function sync(P, imgs, pops = [], extra = {}) {
@@ -58,7 +58,7 @@ function sync(P, imgs, pops = [], extra = {}) {
   if (mw.MN10) mw.MN10.pop = +P.settings.pop || 0;
   MN.imgs = {}; P.items.forEach((x, i) => { if (imgs[i]) MN.imgs[i] = imgs[i]; });
   MN.per = P.settings.per; MN.music = P.look.music; MN.musVol = P.look.musVol / 100; MN.chan = P.look.chan; MN.titleOn = P.look.titleOn && P.settings.ratio !== "9:16"; MN.title = P.name;
-  MN.lang = langName(P.settings.lang); MN.narr = !!P.look.narr; MN.fmt = "wide"; MN.pl = null; MN.mix = null; MN._sky = null;
+  MN.lang = langName(P.settings.lang); MN.narr = !!P.look.narr; MN.speed = P.look.speed || "off"; MN.fmt = "wide"; MN.pl = null; MN.mix = null; MN._sky = null;
   if (mw.MN9) Object.assign(mw.MN9, m9(P));
   MN.bgImg = extra.bg || null;
   if (P.look.music === "own" && extra.mus && mw.MNX) { if (mw.MNX.file !== extra.mus) { mw.MNX.file = extra.mus; mw.MNX.buf = null; } MN.music = "mn-own"; }
@@ -71,7 +71,7 @@ const JSONof = txt => JSON.parse(String(txt).match(/\{[\s\S]*\}/)[0]);
 
 export function openMonster(view, P, ctx) {
   const S = () => ctx.settings();
-  const STEPS = [["topic", "Mavzu"], ["list", "Ro'yxat"], ["images", "Rasmlar"], ["render", "Ko'rish va eksport"], ["seo", "SEO"]];
+  const STEPS = [["topic", "Mavzu"], ["list", "Ro'yxat"], ["images", "Rasmlar"], ["settings", "Sozlamalar"], ["render", "Ko'rish va eksport"], ["seo", "SEO"]];
   let cleanupStep = null, saving = 0, imgs = [], pops = [];
   // haqiqiy rasm/video: dvigatel _pop formatida { vid, el, w, h, dur }
   const POPS = new Map();
@@ -112,7 +112,7 @@ export function openMonster(view, P, ctx) {
     if (cleanupStep) { try { cleanupStep(); } catch {} cleanupStep = null; }
     P.step = st; save(); renderSteps();
     const body = $("#mBody"); body.className = "qbody qbody-" + (st === "render" ? "studio" : st);
-    cleanupStep = { topic: stTopic, list: stList, images: stImages, render: stRender, seo: stSeo }[st](body) || null;
+    cleanupStep = { topic: stTopic, list: stList, images: stImages, settings: stSettings, render: stRender, seo: stSeo }[st](body) || null;
     body.querySelectorAll("[data-go2]").forEach(b => { b.onclick = () => go(b.dataset.go2); });
     paintIcons(body);
   }
@@ -240,7 +240,7 @@ Return only JSON: {"title":"...","items":[{"name":"...","name_en":"...","height_
         ${mode === "real" ? `<div class="box row wrap" style="max-width:1200px;margin:0 auto 10px;gap:8px;align-items:center"><b>Haqiqiy rasm ekranda necha soniya tursin</b><div class="seg" id="iPop">${[0, 2, 3, 4, 5, 6, 8, 10].map(v => `<button data-v="${v}" class="${(P.settings.pop || 0) === v ? "on" : ""}">${v ? v + " s" : "Avvalgidek"}</button>`).join("")}</div><span class="faint">Uzaytirilsa, video ham shuncha uzayadi.</span></div>` : ""}
         <div class="err-msg" id="iErr"></div>
         <div class="frame-grid">${P.items.map((x, i) => { const u = x[f]; return `<div class="fcard${i === target ? " target" : ""}" data-mi="${i}"><div class="fimg${mode === "sil" ? " sil" : ""}">${u ? (isVid(u) ? `<video src="${esc(u)}" muted preload="metadata"></video>` : `<img src="${esc(u)}" alt="">`) : `<span>${i + 1}</span>`}</div>
-          <div class="fmeta"><b>${i + 1}. ${esc(x.name)}</b> · ${x.h} m</div><div class="row"><button class="btn xs" data-mcp="${i}">${icon("copy")} Prompt</button><button class="btn xs" data-mpaste="${i}">${icon("paste")} ${t("Qo'yish")}</button>${u ? `<button class="btn xs" data-mrm="${i}">${icon("x")}</button>` : ""}</div></div>`; }).join("")}</div></div>${foot("list", "render", "Ko'rishga o'tish")}`;
+          <div class="fmeta"><b>${i + 1}. ${esc(x.name)}</b> · ${x.h} m</div><div class="row"><button class="btn xs" data-mcp="${i}">${icon("copy")} Prompt</button><button class="btn xs" data-mpaste="${i}">${icon("paste")} ${t("Qo'yish")}</button>${u ? `<button class="btn xs" data-mrm="${i}">${icon("x")}</button>` : ""}</div></div>`; }).join("")}</div></div>${foot("list", "settings", "Sozlamalarga o'tish")}`;
       body.querySelectorAll("[data-go2]").forEach(b => { b.onclick = () => go(b.dataset.go2); });
       paintIcons(body);
       renderFlowRunLine(body.querySelector(".qpage"), { project: flowProject(), onOpen: openAutoFlow });
@@ -264,7 +264,7 @@ Return only JSON: {"title":"...","items":[{"name":"...","name_en":"...","height_
         cc.onchange = ev => { if (ev.target.id === "gxKind") kind = ev.target.value; if (ev.target.id === "gxBlk") blk = +ev.target.value; const pre = cc.querySelector("#gxPre"); if (!pre.hidden) pre.textContent = txt(); };
         cc.onclick = ev => {
           if (ev.target.closest("#gxCopy")) copyText(txt());
-          if (ev.target.closest("#gxGo")) { copyText(txt()); turon.shell.open("https://chatgpt.com/"); }
+          if (ev.target.closest("#gxGo")) { const tx = txt(); cc.querySelector('[data-mv="ok"]')?.click(); turon.flow.target(P.id); openAI("chatgpt", tx); }
           if (ev.target.closest("#gxSee")) { const pre = cc.querySelector("#gxPre"); pre.hidden = !pre.hidden; if (!pre.hidden) pre.textContent = txt(); }
         };
       });
@@ -349,6 +349,89 @@ Return only JSON: {"title":"...","items":[{"name":"...","name_en":"...","height_
     return () => { offA(); offB(); document.querySelector(".webpanel")?.remove(); body.classList.remove("with-panel"); };
   }
 
+  /* ---- Sozlamalar (Videora'dagidek alohida qadam, ikki ustun) ---- */
+  function stSettings(body) {
+    let alive = true, ownAudio = null;
+    const stopOwn = () => { try { ownAudio?.pause(); } catch {} ownAudio = null; };
+    const sel = (id, opts, cur) => `<select class="input" id="${id}">${opts.map(([v, l]) => `<option value="${v}" ${String(cur) === String(v) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+    const sw = (on, attr) => `<button class="switch${on ? " on" : ""}" ${attr}></button>`;
+    const render = () => {
+      if (!alive) return;
+      const L = P.look, M9 = m9(P), musics = kitItems("music"), per = +P.settings.per || 6;
+      body.innerHTML = `<div class="qpage"><div class="mset">
+        <div class="mset-c"><label>Personaj uchun vaqt <b id="sPerV">${per} s</b></label><input type="range" id="sPer" min="4" max="10" step="0.5" value="${per}"></div>
+        <div class="mset-c"><label>Kanal nomi (yerda, xira)</label><input class="input" id="rChan" value="${esc(L.chan)}" placeholder="@kanal"></div>
+        <div class="mset-c"><label>Figuralar kattaligi</label>${sel("r9Big", [[3, "Avvalgidek (mayda)"], [1.5, "Katta"], [1.2, "Juda katta (gigant)"]], M9.big)}</div>
+        <div class="mset-c"><label>Yozuvlar kattaligi</label>${sel("r9Tf", [[1, "Avvalgidek"], [1.4, "Katta"], [1.8, "Juda katta"]], M9.tf)}</div>
+        <div class="mset-c row-sw"><label>Yozuv terilib chiqsin (klaviatura ovozi bilan)</label>${sw(M9.key, 'data-m9="key"')}</div>
+        <div class="mset-c row-sw"><label>Nom ustida davlat bayrog'i</label>${sw(M9.flag, 'data-m9="flag"')}</div>
+        <div class="mset-c row-sw"><label>Boshida huk (personajlar birma-bir chiqadi)</label>${sw(M9.hook, 'data-m9="hook"')}</div>
+        <div class="mset-c"><label>Huk yozuvi</label><input class="input" id="r9Htxt" maxlength="40" value="${esc(M9.htxt)}"></div>
+        <div class="mset-c"><label>Tezlik (kichiklar tez, gigantlar sekin)</label>${sel("sSpeed", [["off", "Bir xil"], ["mid", "O'rtacha"], ["strong", "Kuchli"]], L.speed || "off")}</div>
+        <div class="mset-c row-sw"><label>Hukda eng katta gigant sir bo'lsin (qora soya va «?»)</label>${sw(M9.myst, 'data-m9="myst"')}</div>
+        <div class="mset-c"><label>Fon</label><div class="row wrap" style="gap:6px"><button class="btn sm" id="rBg">${icon("image")} O'z fonimni yuklash</button>${L.bgImg ? `<button class="btn sm ghost" id="rBgX">${icon("x")} Standart osmon</button>` : ""}</div></div>
+        <div class="mset-c row-sw"><label>Boshida sarlavha</label>${sw(L.titleOn, 'id="rTitle"')}</div>
+        <div class="mset-c"><label>Fon musiqasi</label><select class="input" id="rMus"><option value="none">Musiqasiz</option>${L.ownMusic ? `<option value="own" ${L.music === "own" ? "selected" : ""}>🎵 O'z musiqangiz: ${esc(L.ownMusicName || "fayl")}</option>` : ""}${musics.map(x => `<option value="${x.id}" ${L.music === x.id ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select>
+          <div class="row wrap" style="gap:6px;margin-top:8px"><button class="btn sm" id="rMusP">${icon("play")} Eshitish</button><button class="btn sm" id="rOwnMus">${icon("upload")} O'z musiqamni yuklash</button>${L.ownMusic ? `<button class="btn sm ghost" id="rOwnMusX">${icon("x")} O'z musiqamni olib tashlash</button>` : ""}</div></div>
+        <div class="mset-c"><label>Musiqa balandligi <b id="rVolV">${L.musVol}%</b></label><input type="range" id="rVol" min="0" max="100" value="${L.musVol}"></div>
+        <div class="mset-c wide"><div class="row-sw"><label>Ovozli izoh (diktor nom va bo'yni aytadi)</label>${sw(L.narr, 'id="rNarr"')}</div>
+          <div id="rNarrV" ${L.narr ? "" : "hidden"}><select class="input" id="rNarrSel" style="margin-top:8px">${VOICES.map(([v, l]) => `<option value="${v}" ${(L.narrVoice || "Charon") === v ? "selected" : ""}>${v} — ${esc(l)}</option>`).join("")}</select>
+            ${L.narrOwn ? `<div class="row" style="gap:6px;margin-top:6px"><span class="muted">🎙 ${esc(L.narrOwn.name || "o'z ovozingiz")}</span><button class="btn sm ghost" id="rNarrOwnX">${icon("x")} Gemini ovoziga qaytish</button></div>` : ""}
+            ${voiceToolsHtml(P.items.length, { style: "margin-top:8px;padding:10px" })}</div></div>
+      </div></div>${foot("images", "render", "Ko'rishga o'tish")}`;
+      body.querySelectorAll("[data-go2]").forEach(b => { b.onclick = () => go(b.dataset.go2); });
+      paintIcons(body);
+    };
+    body.innerHTML = `<div class="studio-loading"><span class="spin"></span></div>`;
+    loadKit().then(render).catch(er => { body.innerHTML = `<div class="empty-state box"><h3>${esc(errorText(er))}</h3></div>`; });
+    const L = P.look;
+    const voiceLines = () => { const en = /^eng/i.test(langName(P.settings.lang)); return P.items.map(x => x.name + ". " + String(Math.round(x.h * 100) / 100) + (en ? " meters." : " metr.")); };
+    const useOne = f => { L.narrOwn = { url: f.url, name: f.name }; L.narr = true; save(); render(); toast("Ovoz fayli qo'yildi — «Ko'rish» yoki eksportda qahramonlarga avtomatik bo'linadi."); };
+    const useMany = fs => { const list = [...fs].sort(naturalByName), lines = voiceLines(); let n = 0; P.items.forEach((it, i) => { const f = list[i]; if (!f) return; it.vo = { url: f.url, t: lines[i], v: "own", own: true }; n++; }); L.narrOwn = null; L.narr = true; save(); render(); toast(`${n} ta fayl qahramonlarga fayl nomi tartibida joylandi` + (fs.length > P.items.length ? ` · ${fs.length - P.items.length} tasi ortib qoldi` : "")); };
+    body.onclick = async e => {
+      const tg = e.target;
+      if (tg.closest("#rTitle")) { L.titleOn = !L.titleOn; tg.closest("#rTitle").classList.toggle("on", L.titleOn); save(); }
+      const s9 = tg.closest("[data-m9]"); if (s9) { const k = s9.dataset.m9; m9(P)[k] = !m9(P)[k]; s9.classList.toggle("on", m9(P)[k]); save(); }
+      if (tg.closest("#rMusP")) { const b = tg.closest("#rMusP"); stopOwn(); if (b.classList.toggle("on")) { if (L.music === "own" && L.ownMusic) { ownAudio = new Audio(L.ownMusic); ownAudio.volume = L.musVol / 100; ownAudio.play().catch(() => {}); } else musicPreview(L.music); } else musicStop(); }
+      if (tg.closest("#rNarr")) { L.narr = !L.narr; tg.closest("#rNarr").classList.toggle("on", L.narr); $("#rNarrV").hidden = !L.narr; save(); }
+      if (tg.closest("#rNarrOwnX")) { L.narrOwn = null; P.items.forEach(x => { if (x.vo?.own) x.vo = null; }); save(); render(); return; }
+      const vt = tg.closest("[data-vt]");
+      if (vt) {
+        const v = vt.dataset.vt, lines = voiceLines();
+        if (v === "copy") return copyText(lines.join("\n"));
+        if (v === "txt") return saveTxt((P.name || "monster") + " - ovoz matni", lines.join("\n"));
+        if (v.startsWith("site:")) return openSite(v.slice(5), { lines: () => lines, projectId: () => P.id, one: useOne, many: useMany });
+        try {
+          if (v === "one") { const [f] = await turon.media.import(P.id, "audio", false); if (f) useOne(f); }
+          if (v === "many") { const fs = await turon.media.import(P.id, "audio", true); if (fs?.length) useMany(fs); }
+        } catch (er) { toast(errorText(er), true); }
+        return;
+      }
+      try {
+        if (tg.closest("#rBg")) { const f = await turon.media.import(P.id, "image", false); if (f.length) { L.bgImg = f[0].url; save(); render(); } return; }
+        if (tg.closest("#rBgX")) { L.bgImg = null; save(); render(); return; }
+        if (tg.closest("#rOwnMus")) { const f = await turon.media.import(P.id, "audio", false); if (f.length) { L.ownMusic = f[0].url; L.ownMusicName = String(f[0].name || "musiqa").slice(0, 60); L.music = "own"; save(); render(); toast("O'z musiqangiz qo'yildi. Video uzunroq bo'lsa, musiqa takrorlanadi."); } return; }
+        if (tg.closest("#rOwnMusX")) { stopOwn(); L.ownMusic = null; L.ownMusicName = ""; if (L.music === "own") L.music = "none"; if (mw.MNX) { mw.MNX.file = null; mw.MNX.buf = null; } save(); render(); return; }
+      } catch (er) { toast(errorText(er), true); }
+    };
+    body.oninput = e => {
+      const tg = e.target;
+      if (tg.id === "sPer") { P.settings.per = +tg.value; $("#sPerV").textContent = tg.value + " s"; save(); }
+      if (tg.id === "rVol") { L.musVol = +tg.value; $("#rVolV").textContent = tg.value + "%"; if (ownAudio) ownAudio.volume = L.musVol / 100; save(); }
+      if (tg.id === "rChan") { L.chan = tg.value; save(); }
+      if (tg.id === "r9Htxt") { m9(P).htxt = tg.value; save(); }
+    };
+    body.onchange = e => {
+      const id = e.target.id;
+      if (id === "rMus") { L.music = e.target.value; musicStop(); stopOwn(); save(); }
+      if (id === "rNarrSel") { L.narrVoice = e.target.value; save(); }
+      if (id === "r9Big") { m9(P).big = +e.target.value; save(); }
+      if (id === "r9Tf") { m9(P).tf = +e.target.value; save(); }
+      if (id === "sSpeed") { L.speed = e.target.value; save(); }
+    };
+    return () => { alive = false; musicStop(); stopOwn(); };
+  }
+
   function stRender(body) {
     body.innerHTML = `<div class="studio-loading"><span class="spin"></span> Monster dvigateli yuklanmoqda…</div>`;
     let alive = true, stop = () => {};
@@ -362,29 +445,12 @@ Return only JSON: {"title":"...","items":[{"name":"...","name_en":"...","height_
     body.innerHTML = `<div class="story-studio"><main class="center"><div class="stage-wrap" id="stageWrap"><div class="stage" id="stage"><canvas id="cv"></canvas></div></div>
       <div class="transport"><span class="time"><b id="tNow"></b> / <span id="tAll"></span></span><div class="tp-mid"><button class="play" id="pPlay">${icon("play")}</button></div><span></span></div>
       <div class="progress-row"><input type="range" id="pSeek" min="0" max="1000" value="0"></div></main>
-      <aside class="props"><div class="p-head"><div><h3>Sozlamalar</h3><p>${P.items.length} qahramon${P.items.some(x => x.real) ? ` · ${P.items.filter(x => x.real).length} haqiqiy rasm` : ""}</p></div></div>
-      <div class="p-sec"><h4>Har bir qahramonga vaqt</h4><div class="seg full" id="rPer">${[4, 5, 6, 8, 10].map(n => `<button data-v="${n}" class="${P.settings.per === n ? "on" : ""}">${n} s</button>`).join("")}</div></div>
-      <div class="p-sec"><h4>Ko'rinish</h4>
-        <div class="field"><label>Figuralar kattaligi</label><select class="input" id="r9Big">${[[3, "Avvalgidek (mayda)"], [1.5, "Katta"], [1.2, "Juda katta (gigant)"]].map(([v, l]) => `<option value="${v}" ${M9.big === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-        <div class="field"><label>Yozuvlar kattaligi</label><select class="input" id="r9Tf">${[[1, "Avvalgidek"], [1.4, "Katta"], [1.8, "Juda katta"]].map(([v, l]) => `<option value="${v}" ${M9.tf === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-        <div class="p-row"><label>Yozuv terilib chiqsin (klaviatura ovozi bilan)</label><button class="switch${M9.key ? " on" : ""}" data-m9="key"></button></div>
-        <div class="p-row"><label>Nom ustida davlat bayrog'i</label><button class="switch${M9.flag ? " on" : ""}" data-m9="flag"></button></div>
-        <div class="p-row"><label>Boshida huk (personajlar birma-bir chiqadi)</label><button class="switch${M9.hook ? " on" : ""}" data-m9="hook"></button></div>
-        <div class="field"><label>Huk yozuvi</label><input class="input" id="r9Htxt" maxlength="40" value="${esc(M9.htxt)}"></div></div>
-      <div class="p-sec"><h4>Fon</h4><div class="row wrap" style="gap:6px"><button class="btn sm" id="rBg">${icon("image")} O'z fonimni yuklash</button>${L.bgImg ? `<button class="btn sm ghost" id="rBgX">${icon("x")} Standart osmon</button>` : ""}</div></div>
-      <div class="p-sec"><h4>Fon musiqasi</h4><select class="input" id="rMus"><option value="none">Musiqasiz</option>${L.ownMusic ? `<option value="own" ${L.music === "own" ? "selected" : ""}>🎵 O'z musiqangiz: ${esc(L.ownMusicName || "fayl")}</option>` : ""}${musics.map(x => `<option value="${x.id}" ${L.music === x.id ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select>
-        <div class="slider"><input type="range" id="rVol" min="0" max="100" value="${L.musVol}"><output>${L.musVol}%</output></div><div class="row wrap" style="gap:6px"><button class="btn sm" id="rMusP">${icon("play")} Eshitish</button><button class="btn sm" id="rOwnMus">${icon("upload")} O'z musiqamni yuklash</button>${L.ownMusic ? `<button class="btn sm ghost" id="rOwnMusX">${icon("x")} O'z musiqamni o'chirish</button>` : ""}</div></div>
-      <div class="p-sec"><div class="p-row"><label>Ovozli izoh (yorliq chiqqanda diktor nom va bo'yni aytadi — Gemini ovozi)</label><button class="switch${L.narr ? " on" : ""}" id="rNarr"></button></div>
-        <div id="rNarrV" ${L.narr ? "" : "hidden"}><select class="input" id="rNarrSel">${VOICES.map(([v, l]) => `<option value="${v}" ${(L.narrVoice || "Charon") === v ? "selected" : ""}>${v} — ${esc(l)}</option>`).join("")}</select>
-          ${L.narrOwn ? `<div class="row" style="gap:6px;margin-top:6px"><span class="muted">🎙 ${esc(L.narrOwn.name || "o'z ovozingiz")}</span><button class="btn sm ghost" id="rNarrOwnX">${icon("x")} Gemini ovoziga qaytish</button></div>` : ""}
-          ${voiceToolsHtml(P.items.length, { style: "margin-top:8px;padding:10px" })}</div></div>
-      <div class="p-sec"><h4>Kanal nomi (yerda, xira)</h4><input class="input" id="rChan" value="${esc(L.chan)}"></div>
-      <div class="p-sec"><div class="p-row"><label>Boshida sarlavha</label><button class="switch${L.titleOn ? " on" : ""}" id="rTitle"></button></div></div>
+      <aside class="props"><div class="p-head"><div><h3>Tayyor video</h3><p>${P.items.length} qahramon${P.items.some(x => x.real) ? ` · ${P.items.filter(x => x.real).length} haqiqiy rasm` : ""}</p></div></div>
       <div class="p-sec"><h4>Eksport</h4><div class="seg full" id="rQ">${Object.keys(QUALITIES).map(q => `<button data-v="${q}" class="${P.export.quality === q ? "on" : ""}">${q}</button>`).join("")}</div>
         <button class="btn gold wide" id="rExp" style="margin-top:8px">${icon("download")} MP4 yaratish</button></div>
       <div class="p-sec"><h4>Muqova (obloshka) — 1280×720</h4><input class="input" id="r9Tt" maxlength="60" value="${esc(M9.ttxt)}" placeholder="Muqova yozuvi (ixtiyoriy): WHO IS THE BIGGEST?">
         <canvas id="rThumb" width="1280" height="720" style="width:100%;height:auto;border-radius:8px;display:block;margin-top:8px"></canvas>
-        <div class="row wrap" style="gap:6px;margin-top:6px"><button class="btn sm" id="rThNew">🎲 Boshqa variant</button><button class="btn sm gold" id="rCover">${icon("image")} Muqovani saqlash (PNG)</button></div></div></aside></div>${foot("images", "seo", "SEO'ga o'tish")}`;
+        <div class="row wrap" style="gap:6px;margin-top:6px"><button class="btn sm" id="rThNew">🎲 Boshqa variant</button><button class="btn sm gold" id="rCover">${icon("image")} Muqovani saqlash (PNG)</button></div></div></aside></div>${foot("settings", "seo", "SEO'ga o'tish")}`;
     body.querySelectorAll("[data-go2]").forEach(b => { b.onclick = () => go(b.dataset.go2); });
     const cv = $("#cv"), g = cv.getContext("2d"); let surf = null;
     const TALL = P.settings.ratio === "9:16", BW = TALL ? 1080 : 1920, BH = TALL ? 1920 : 1080;

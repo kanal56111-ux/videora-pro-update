@@ -508,7 +508,7 @@ ipcMain.handle("media:folder", async (e, projectId, kind) => {
 // Sahifalar interfeys ichidagi <webview> da ochiladi. Foydalanuvchi o'zi rasm yaratadi/tanlaydi;
 // yuklab olingan yoki "Savolga qo'yish" bosilgan rasm loyihaga tushadi va tanlangan savolga qo'yiladi.
 let webTarget = null;
-const WEB_HOSTS = /^https:\/\/([a-z0-9-]+\.)*(labs\.google|flow\.google\.com|google\.com|gstatic\.com|googleusercontent\.com|pinterest\.[a-z.]+|pinimg\.com|bing\.com|bing\.net|chatgpt\.com|openai\.com|oaistatic\.com|oaiusercontent\.com|claude\.ai|anthropic\.com|claudeusercontent\.com|elevenlabs\.io)(\/|$)/i;
+const WEB_HOSTS = /^https:\/\/([a-z0-9-]+\.)*(labs\.google|flow\.google\.com|google\.com|gstatic\.com|googleusercontent\.com|pinterest\.[a-z.]+|pinimg\.com|bing\.com|bing\.net|chatgpt\.com|openai\.com|oaistatic\.com|oaiusercontent\.com|claude\.ai|anthropic\.com|claudeusercontent\.com|elevenlabs\.io|deepseek\.com)(\/|$)/i;
 ipcMain.handle("web:target", (e, projectId) => { webTarget = { wc: e.sender, projectId }; return true; });
 ipcMain.handle("flow:open", (e, projectId) => { webTarget = { wc: e.sender, projectId }; return true; });
 // Zip ichidagi rasmlarni ochish (markaziy katalog bo'yicha; stored/deflate)

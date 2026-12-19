@@ -4,7 +4,7 @@
 import { esc, icon, toast, copyText, modal, errorText } from "./ui.js";
 import { t } from "./i18n.js";
 
-export const AIS = [["chatgpt", "ChatGPT", "https://chatgpt.com/", q => "https://chatgpt.com/?q=" + q], ["claude", "Claude", "https://claude.ai/new", q => "https://claude.ai/new?q=" + q], ["gemini", "Gemini", "https://gemini.google.com/app", null]];
+export const AIS = [["chatgpt", "ChatGPT", "https://chatgpt.com/", q => "https://chatgpt.com/?q=" + q], ["claude", "Claude", "https://claude.ai/new", q => "https://claude.ai/new?q=" + q], ["gemini", "Gemini", "https://gemini.google.com/app", null], ["deepseek", "DeepSeek", "https://chat.deepseek.com/", null]];
 
 // Tashqi AI (ChatGPT, Gemini, Claude…) foydalanuvchi bilan o'zbek tilida gaplashsin. Natija (JSON, ro'yxat,
 // ssenariy, rasm promptlari, video matnlari) esa so'ralgan til va formatda qoladi — dastur uni o'qiy olishi uchun.
@@ -18,7 +18,7 @@ export function uzChat(text) {
 // AI'dagi oxirgi javobni o'qish (ChatGPT, Claude, Gemini) — oxirgi kod bloki bo'lsa o'sha, aks holda butun javob
 const READ_ANSWER = `(() => {
   const all = sel => { for (const s of sel) { const n = [...document.querySelectorAll(s)]; if (n.length) return n; } return []; };
-  const msgs = all(['[data-message-author-role="assistant"]', '[data-testid="assistant-message"]', '.font-claude-response', '.font-claude-message', '[data-is-streaming]', 'model-response message-content', 'message-content', 'model-response']);
+  const msgs = all(['[data-message-author-role="assistant"]', '[data-testid="assistant-message"]', '.font-claude-response', '.font-claude-message', '[data-is-streaming]', '.ds-markdown', 'model-response message-content', 'message-content', 'model-response']);
   for (let i = msgs.length - 1; i >= 0; i--) {
     const m = msgs[i], code = [...m.querySelectorAll('pre code, pre, code-block')];
     const txt = code.length ? code[code.length - 1].innerText : m.innerText;
@@ -46,7 +46,7 @@ export function openAIPanel(id, text, onAnswer) {
     <webview id="aipWv" src="${esc(urlOf(id))}" partition="persist:ai" allowpopups></webview></div>`;
   document.body.appendChild(el);
   const wv = el.querySelector("#aipWv"), hint = el.querySelector("#aipHint");
-  const setHint = aid => { hint.textContent = aid === "gemini" ? "Prompt nusxalandi — chatga Ctrl+V bilan qo'ying va yuboring" : "Prompt chatga yozildi — yuboring (Enter). Kerak bo'lsa Ctrl+V"; };
+  const setHint = aid => { hint.textContent = aid === "gemini" || aid === "deepseek" ? "Prompt nusxalandi — chatga Ctrl+V bilan qo'ying va yuboring" : "Prompt chatga yozildi — yuboring (Enter). Kerak bo'lsa Ctrl+V"; };
   setHint(id);
   const ans = el.querySelector("#aipAns"), st = el.querySelector("#aipSt"), sideT = el.querySelector("#aipSideT");
   let edited = false, last = "";
@@ -107,7 +107,7 @@ export async function externalAI({ title = "Tashqi AI orqali", intro = "", block
           const p = ev.target.closest("#xaPart button"); if (p) { part = +p.dataset.p; cc.querySelectorAll("#xaPart button").forEach(b => b.classList.toggle("on", b === p)); return; }
           const a = ev.target.closest("[data-ai]"); if (!a) return;
           if (a.dataset.ai === "copy") copyText(uzChat(blocks[part].text));
-          else openAI(a.dataset.ai, blocks[part].text, ans => { const r = apply(ans); if ((r === true || typeof r === "number" && r > 0) && (!done || done())) cc.querySelector('[data-mv="cancel"]')?.click(); return r; });
+          else { openAI(a.dataset.ai, blocks[part].text, ans => { const r = apply(ans); if ((r === true || typeof r === "number" && r > 0) && (!done || done())) cc.querySelector('[data-mv="cancel"]')?.click(); return r; }); if (panel) cc.querySelector('[data-mv="cancel"]')?.click(); }
         });
         const ta = cc.querySelector("#xaIn");
         ta.addEventListener("paste", () => setTimeout(() => {
