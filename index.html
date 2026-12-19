@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' capacitor: https://localhost http://localhost; img-src * data: blob:; media-src * data: blob:; font-src 'self' data: https://localhost capacitor:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' capacitor: https://localhost; connect-src * data: blob:; frame-src 'self' https: capacitor:">
+<title>Videora Pro</title>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/quiz.css">
+<link rel="stylesheet" href="mobile/mobile.css">
+<link rel="stylesheet" href="css/montaj.css">
+<link rel="stylesheet" href="css/pro.css">
+</head>
+<body data-mode="dark">
+<div class="shell" id="shell">
+  <header class="topbar" id="topbar">
+    <button class="brand" data-go="home"><img src="/videora-pro-update/assets/brand/logo.png" alt="Videora Pro"></button>
+    <div class="top-acts">
+      <div class="follow" id="follow">
+        <div class="follow-pop" id="followPop">
+          <a data-social="telegram" title="Telegram"><i data-i="telegram"></i></a>
+          <a data-social="instagram" title="Instagram"><i data-i="instagram"></i></a>
+          <a data-social="youtube" title="YouTube"><i data-i="youtube"></i></a>
+        </div>
+      </div>
+      <button class="top-ic" data-go="settings" title="Sozlamalar"><i data-i="gear"></i></button>
+    </div>
+  </header>
+  <main class="view" id="view"></main>
+  <nav class="side dock" id="side">
+    <button data-go="home"><i data-i="home"></i><span data-t="Bosh sahifa">Bosh sahifa</span></button>
+    <button data-go="projects"><i data-i="folder"></i><span data-t="Loyihalar">Loyihalar</span></button>
+    <button data-go="create" class="dock-plus" title="Yaratish"><i data-i="plus"></i></button>
+    <button data-go="analytics"><i data-i="chart"></i><span data-t="Tahlil">Tahlil</span></button>
+    <button data-go="settings"><i data-i="gear"></i><span data-t="Sozlamalar">Sozlamalar</span></button>
+  </nav>
+</div>
+<div class="toast" id="toast" hidden></div>
+<div class="modal" id="modal" hidden><div class="modal-card" id="modalCard"></div></div>
+
+<script src="js/catalog.js"></script>
+<script src="js/sfx-bank.js"></script>
+<script src="vendor/mp4-muxer.js"></script>
+<script type="module" src="js/gate.js"></script>
+<link rel="manifest" href="/videora-pro-update/manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Videora Pro">
+<meta name="theme-color" content="#131021">
+<link rel="apple-touch-icon" href="/videora-pro-update/apple-touch-icon.png">
+<script src="/videora-pro-update/mobile/capweb.js" data-base="/videora-pro-update/"></script>
+<script>window.TURON_VERSION="2.0.60";</script>
+<script type="module" src="mobile/bridge.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
