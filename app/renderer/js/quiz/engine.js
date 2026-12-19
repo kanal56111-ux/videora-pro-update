@@ -387,10 +387,15 @@ function drawDetective(sc, l, t, P, plan, res) {
   else { g.fillStyle = "#2a1d55"; g.fillRect(I.x, I.y, I.w, I.h); g.fillStyle = "rgba(255,255,255,.5)"; g.font = `900 60px ${fam}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("RASM", I.x + I.w / 2, I.y + I.h / 2); }
   g.restore();
   // A/B/C belgilari gumonlanuvchilar ustida
-  const cols = ["#e8243c", "#2f6bff", "#22a35a"], bad = q.badges || [{ x: .2, y: .34 }, { x: .5, y: .34 }, { x: .8, y: .34 }];
+  const cols = ["#e8243c", "#2f6bff", "#22a35a"], OLD = [.2, .5, .8], OLD_Y = b => (Math.abs(b.y - .34) < 1e-6 ? .34 : .1), TOP = [{ x: .2, y: .1 }, { x: .5, y: .1 }, { x: .8, y: .1 }],
+    // eski standart joy (yuz balandligi, y=.34) — o'zi boshlar tepasiga ko'chadi; qo'lda surilganlari joyida qoladi
+    auto = !q.badges || q.badges.every((b, k) => Math.abs(b.y - OLD_Y(b) ) < 1e-6 && Math.abs(b.x - OLD[k]) < 1e-6),
+    bad = auto ? TOP : q.badges, QB = B.question;
+  const ok0 = i => i === q.a;
   bad.forEach((b, i) => {
-    const ok = i === q.a, x = C.x + b.x * C.w, y = C.y + b.y * C.h;
-    const pulse = reveal && ok ? 1.15 + .08 * Math.sin((t - sc.js) * 8) : 1, r = (v ? 52 : 46) * pulse;
+    const pulse = reveal && ok0(i) ? 1.15 + .08 * Math.sin((t - sc.js) * 8) : 1, r = (v ? 52 : 46) * pulse;
+    // standart joyda: sarlavha (va 1/5 belgisi) ostida, boshlar tepasida — sarlavha belgini yopmasin
+    const ok = i === q.a, x = C.x + b.x * C.w, y = auto ? Math.max(C.y + b.y * C.h, QB.y + QB.h + (v ? 52 : 46) + 30) : C.y + b.y * C.h;
     g.save(); if (reveal && !ok) g.globalAlpha = .35;
     if (reveal && ok) { g.beginPath(); g.arc(x, y, r + 14, 0, Math.PI * 2); g.strokeStyle = "#ffd23f"; g.lineWidth = 8; g.stroke(); }
     g.beginPath(); g.arc(x, y + 5, r, 0, Math.PI * 2); g.fillStyle = "rgba(0,0,0,.35)"; g.fill();

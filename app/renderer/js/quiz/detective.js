@@ -17,7 +17,8 @@ export const DET_TOPICS = [["", "Aralash vaziyatlar", "mixed everyday situations
   ["office", "Ofis", "offices"], ["zoo", "Hayvonot bog'i", "zoos and animals"], ["sports", "Sport", "sports"], ["hospital", "Shifoxona", "hospitals"]];
 export const DET_DIFF = [["easy", "Oson"], ["medium", "O'rta"], ["hard", "Qiyin"], ["mix", "Aralash (osondan qiyinga)"]];
 export const isDetective = P => P.topic === "detective";
-export const DEF_BADGES = () => [{ x: .2, y: .34 }, { x: .5, y: .34 }, { x: .8, y: .34 }];
+// A/B/C — boshlar tepasida (rasmning yuqori 20% i prompt bo'yicha bo'sh fon), yuzni yopmaydi
+export const DEF_BADGES = () => [{ x: .2, y: .1 }, { x: .5, y: .1 }, { x: .8, y: .1 }];
 
 const DIFF_RULES = {
   easy: "EASY: the clue is clearly visible but small (e.g. a stolen item partly sticking out of a pocket).",
