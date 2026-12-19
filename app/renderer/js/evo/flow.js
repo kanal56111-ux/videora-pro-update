@@ -9,6 +9,14 @@ import { externalAI } from "../extai.js";
 import { runFree } from "../freeimg.js";
 import { openFlowDialog } from "../flow-dialog.js";
 import { LANGS, langName } from "../data.js";
+import { STY, drawPaged, pagedPlan, PAGED_INTRO, flagsReady, codeOf, countryList } from "./styles.js";
+export { STY };
+const styleOf = P => STY[P.style] || null;
+// Yangi uslubli loyiha: landmark · lang · games · timeline · death · animals
+export function newStyleProject(id) {
+  const st = STY[id], p = newEvoProject();
+  return Object.assign(p, { style: id, topic: "st-" + id, name: st.name, cover: `app://turon/assets/covers/cmp-${id}.jpg`, per: st.defPer, anim: "mix", settings: { ...p.settings, ratio: st.tall ? "9:16" : "16:9", count: id === "animals" ? 40 : id === "table" ? 25 : 30 } });
+}
 
 export const EVO_COLORS = ["#c8104a", "#0b3db0", "#c2bd12", "#17b04a", "#c86a00"];
 export const isPoster = P => P.style === "poster";
@@ -26,13 +34,16 @@ export function newEvoProject() {
    Karta i: chiqish vaqti b_i = i·per (rasm o'ng tomondan uchib keladi, keyin tepa/past tasmalari);
    ekran 3 ta kartadan keyin bir xil tezlikda chapga suriladi; oxirida hammasi chapga chiqib ketadi (qora ekran). */
 function geo(W, H, P) {
+  const ST = P && styleOf(P); if (ST) { const cw = W * ST.cw, g = Math.max(1, W * 0.0012); return { cw, g, step: cw + g }; }
   if (P && isPoster(P)) { const cw = W * 0.247, g = Math.max(1, W * 0.0012); return { cw, g, step: cw + g, poster: true }; }
   const cw = W * 0.292, g = W * 0.006; return { cw, g, step: cw + g, hb: H * 0.155, fb: H * 0.15 };
 }
 // Oxiri: oxirgi karta qurilgach ekran to'la holda to'xtaydi (oxirgi kartalar ko'rinib turadi), so'ng sekin qorayadi
 const HOLD = 2.2, FADE = 1.2;
 export function evoPlan(P) {
-  const N = P.items.length, per = Math.max(isPoster(P) ? 1.5 : 2.5, Math.min(10, +P.per || 6.8));
+  const ST = styleOf(P), N = P.items.length, per = Math.max(ST ? 0.8 : isPoster(P) ? 1.5 : 2.5, Math.min(10, +P.per || (ST ? ST.defPer : 6.8)));
+  if (ST?.paged) return { N, per, T: Math.max(3, pagedPlan(N, per, ST.paged).T) };
+  if (ST?.custom) return { N, per, T: Math.max(3, ST.plan(N, per).T) };
   return { N, per, T: Math.max(3, (N - 1) * per + Math.max(per, 1.8 + HOLD) + FADE) };
 }
 export const ANIMS = [["mix", "Aralash (har xil)"], ["right", "O'ngdan uchib keladi"], ["top", "Tepadan tushadi"], ["stretch", "Cho'zilib ochiladi"], ["zoom", "Kattalashib chiqadi"], ["bottom", "Pastdan chiqadi"], ["spin", "Aylanib chiqadi"]];
@@ -44,13 +55,19 @@ const SANS = `"Roboto", "Segoe UI", Arial, sans-serif`, SERIF = `Georgia, "Times
 export function drawEvo(x, W, H, tt, P, imgs) {
   x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.fillStyle = "#000"; x.fillRect(0, 0, W, H);
   const { N, per } = evoPlan(P); if (!N) return;
+  const ST = styleOf(P);
+  if (ST?.custom) { ST.drawAll(x, W, H, tt, P, imgs, per); const T = evoPlan(P).T, f = (tt - (T - 1)) / 1; if (f > 0) { x.globalAlpha = Math.min(1, f); x.fillStyle = "#000"; x.fillRect(0, 0, W, H); x.globalAlpha = 1; } return; }
+  if (ST?.paged) { drawPaged(x, W, H, tt, P, imgs, ST, per); const T = evoPlan(P).T, f = (tt - (T - 1)) / 1; if (f > 0) { x.globalAlpha = Math.min(1, f); x.fillStyle = "#000"; x.fillRect(0, 0, W, H); x.globalAlpha = 1; } return; }
   const G = geo(W, H, P), k = tt / per, maxS = Math.max(0, G.g + N * G.step - W), off = W / G.step - 0.86, scroll = Math.min(maxS, Math.max(0, k - off) * G.step);
+  const later = [];
   for (let i = 0; i < N; i++) {
     const u = (tt - i * per) / per; if (u < 0) continue;                // hali chiqmagan
     const cx = G.g + i * G.step - scroll; if (cx > W || cx + G.cw < 0) continue;
     const an = (P.anim || "mix") === "mix" ? MIXSEQ[i % MIXSEQ.length] : P.anim;
-    if (G.poster) poster(x, W, H, G, cx, i, u * per, P.items[i], imgs[i], an); else card(x, W, H, G, cx, i, u * per, P.items[i], imgs[i], an);
+    if (ST) { const fo = ST.focus ? Math.max(0, 1 - Math.abs(cx + G.cw / 2 - W / 2) / G.step) : 0; if (fo > 0.01) { later.push([cx, i, u, an, fo]); continue; } ST.draw(x, W, H, G, cx, i, u * per, P.items[i], imgs[i], an, 0, N); }
+    else if (G.poster) poster(x, W, H, G, cx, i, u * per, P.items[i], imgs[i], an); else card(x, W, H, G, cx, i, u * per, P.items[i], imgs[i], an);
   }
+  for (const [cx, i, u, an, fo] of later) ST.draw(x, W, H, G, cx, i, u * per, P.items[i], imgs[i], an, fo, N);   // kattalashgan karta ustida turadi
   const T = evoPlan(P).T, f = (tt - (T - FADE)) / FADE;
   if (f > 0) { x.globalAlpha = Math.min(1, f); x.fillStyle = "#000"; x.fillRect(0, 0, W, H); x.globalAlpha = 1; }
 }
@@ -154,7 +171,7 @@ export function trimWhite(im) {
 }
 let STYLE = "";   // ochiq loyihaning uslubi (rasm promptlari uchun)
 const COMIC = "bold modern comic book illustration, thick black outlines, flat vibrant colors (red, yellow, blue, orange), a blond young man as the main character, vertical 9:16 composition, no text, no letters, no numbers, no watermark";
-const imgPrompt = it => STYLE === "poster" ? `${it.prompt || `Scene showing ${it.name}`}, ${COMIC}` : (it.prompt || `Clean product photo of ${it.name}${it.year ? ` (${it.year})` : ""}, centered`) + ", isolated on a pure white (#FFFFFF) background, no shadow, no reflection, no text, no watermark";
+const imgPrompt = it => STY[STYLE] ? (STY[STYLE].imgPrompt?.(it) || it.prompt || it.name) : STYLE === "poster" ? `${it.prompt || `Scene showing ${it.name}`}, ${COMIC}` : (it.prompt || `Clean product photo of ${it.name}${it.year ? ` (${it.year})` : ""}, centered`) + ", isolated on a pure white (#FFFFFF) background, no shadow, no reflection, no text, no watermark";
 
 /* ---------- «How Many» kartasi ---------- */
 function hexPath(x, cx, cy, r) { x.beginPath(); for (let k = 0; k < 6; k++) { const a = -Math.PI / 2 + k * Math.PI / 3; k ? x.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)) : x.moveTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); } x.closePath(); }
@@ -205,6 +222,7 @@ function poster(x, W, H, G, cx, i, s, it, im, an) {
 
 /* ---------- AI ko'rsatmasi ---------- */
 function prompt(P) {
+  if (styleOf(P)) return styleOf(P).prompt(P);
   if (isPoster(P)) return `You build the list for a YouTube comparison video in the style of "How Many ___ To Kill You?": tall illustrated cards slide by one after another. Each card shows a big NUMBER with a short UNIT in a red hexagon, a short TITLE under the picture and a one-line fun fact.
 TOPIC: ${P.settings.subject}
 Return exactly ${P.settings.count} items sorted from the BIGGEST number to the SMALLEST. Use real, verified figures from reliable sources — exact numbers, no guessing; if a figure is unknown, choose another item.
@@ -227,7 +245,13 @@ Answer with JSON only: {"title":"...","items":[{"name":"...","year":"...","value
 }
 function parseList(txt) {
   const s = String(txt || "");
-  try { const j = JSON.parse(s.match(/\{[\s\S]*\}/)[0]); const a = (j.items || []).map(o => ({ name: String(o.name ?? o.title ?? "").trim(), year: String(o.year || "").trim(), val: String(o.value ?? o.number ?? o.price ?? "").trim(), unit: String(o.unit || "").trim(), desc: String(o.description || o.desc || "").trim(), prompt: String(o.image_prompt || "").trim() })).filter(o => o.name); if (a.length) return { title: j.title, items: a }; } catch {}
+  try { const j = JSON.parse(s.match(/\{[\s\S]*\}/)[0]); const S = v => v == null ? "" : String(v).trim();
+    const a = (j.items || []).map(o => {
+      const cs = Array.isArray(o.countries) ? o.countries : null;
+      return { name: S(o.name ?? o.title), year: S(o.year), val: S(o.value ?? o.number ?? o.time ?? o.height_ft ?? o.price), unit: S(o.unit ?? o.height_cm), desc: S(o.description ?? o.desc), pre: S(o.pre),
+        native: S(o.native), country: S(o.country), cc: cs ? cs.map(c => S(c.code)).join(", ") : S(o.country_code ?? o.code),
+        countries: cs ? cs.map(c => S(typeof c === "string" ? c : c.name)).join(", ") : S(o.countries), prompt: S(o.image_prompt) };
+    }).filter(o => o.name); if (a.length) return { title: j.title, colA: S(j.col_a), colB: S(j.col_b), items: a }; } catch {}
   // oddiy matn: «Nom | 2009 | $199» yoki «1. Nom — 2009 — $199»
   const items = s.split(/\n+/).map(l => l.replace(/^\s*\d+[.)]\s*/, "").split(/\s*[|—–]\s*|\t/).map(z => z.trim()).filter(Boolean)).filter(p => p.length >= 2)
     .map(p => { const yi = p.findIndex(z => /^\d{3,4}$/.test(z)); const year = yi >= 0 ? p[yi] : ""; const rest = p.filter((_, k) => k !== yi); return { name: rest[0] || "", year, val: rest[1] || "", prompt: "" }; }).filter(o => o.name);
@@ -235,20 +259,22 @@ function parseList(txt) {
 }
 
 export function openEvo(view, P, ctx) {
-  STYLE = P.style || ""; const POS = isPoster(P), LABEL = POS ? "Comparison · How Many" : "Comparison · Evolyutsiya";
+  STYLE = P.style || ""; const ST = styleOf(P), POS = isPoster(P), LABEL = ST ? "Comparison · " + ST.label : POS ? "Comparison · How Many" : "Comparison · Evolyutsiya";
+  const FIELDS = ST?.fields || null, GRID = FIELDS ? `30px ${FIELDS.map(f => f.w).join(" ")} 34px 34px` : "";
   const save = debounce(async () => { try { await turon.projects.save(P); } catch (e) { toast(errorText(e), true); } }, 400);
   view.innerHTML = `<div class="qflow"><header class="qtop"><div class="qtop-left"><button class="btn sm ghost" id="eBack">${icon("chevL")} ${t("Bosh sahifa")}</button>
       <div class="crumb"><span class="crumb-topic">${LABEL}</span><input class="crumb-name" id="eName" value="${esc(P.name)}"></div></div><nav class="steps" id="eSteps"></nav><div class="qtop-right"></div></header>
     <div class="qbody" id="eBody"><div class="studio-loading"><span class="spin"></span></div></div></div>`;
   $("#eBack").onclick = async () => { await turon.projects.save(P); ctx.exit(); };
-  $("#eName").oninput = e => { P.name = e.target.value || (POS ? "How Many" : "Evolyutsiya"); save(); };
+  $("#eName").oninput = e => { P.name = e.target.value || (ST ? ST.name : POS ? "How Many" : "Evolyutsiya"); save(); };
   const body = $("#eBody");
   let imgs = [], buf = null, ac = null, src = null, t0 = 0, playing = false, raf = 0, alive = true, tNow = 0;
-  const loadImgs = () => Promise.all(P.items.map(it => it.image ? new Promise(ok => { const im = new Image(); im.onload = () => ok(POS ? im : trimWhite(im)); im.onerror = () => ok(null); im.src = it.image; }) : null)).then(a => { imgs = a; });
+  const loadImgs = () => Promise.all(P.items.map(it => it.image ? new Promise(ok => { const im = new Image(); im.onload = () => ok(ST ? (ST.trim ? trimWhite(im) : im) : POS ? im : trimWhite(im)); im.onerror = () => ok(null); im.src = it.image; }) : null)).then(async a => { imgs = a; if (ST?.codes) await flagsReady(P.items.flatMap(it => ST.codes(it)).filter(Boolean)); });
   const getBuf = async () => { try { return P.music.kind === "own" && P.music.url ? await loadBuffer(P.music.url) : P.music.id ? await musicBuffer(P.music.id) : null; } catch { return null; } };
   function stop() { playing = false; try { src?.stop(); } catch {} src = null; }
   const T = () => evoPlan(P).T;
-  const STEPS = [["topic", "Mavzu"], ["list", "Ro'yxat"], ["images", "Rasmlar"], ["render", "Ko'rish va eksport"]];
+  const STEPS = [["topic", "Mavzu"], ["list", "Ro'yxat"], ...(ST?.noImages ? [] : [["images", "Rasmlar"]]), ["render", "Ko'rish va eksport"]];
+  const NEXT_OF_LIST = ST?.noImages ? "render" : "images", BACK_OF_RENDER = ST?.noImages ? "list" : "images";
   if (!STEPS.some(x => x[0] === P.step)) P.step = P.items.length ? (P.items.some(x => x.image) ? "render" : "images") : "topic";
   const can = st => st === "topic" || st === "list" || P.items.length > 0;
   function renderSteps() {
@@ -259,8 +285,11 @@ export function openEvo(view, P, ctx) {
   function go(st) { if (!can(st)) st = "list"; stop(); P.step = st; save(); ui(); }
   const foot = (back, next, label = "Davom etish") => `<footer class="qfoot"><div>${back ? `<button class="btn ghost" data-go2="${back}">${icon("chevL")} ${t("Orqaga")}</button>` : ""}</div><div class="qfoot-msg"></div><div>${next ? `<button class="btn gold" data-go2="${next}" ${can(next) ? "" : "disabled"}>${label} ${icon("chevR")}</button>` : ""}</div></footer>`;
   // Pinterest rasmlari ro'yxatdan o'tmasdan: Bing rasm qidiruvi faqat pinterest.com dagi rasmlar bo'yicha (Pinterest'ning o'zi kirishni so'raydi)
-  const pinUrl = it => "https://www.bing.com/images/search?q=" + encodeURIComponent([it?.name, it?.year].filter(Boolean).join(" ") + " site:pinterest.com") + "&qft=" + encodeURIComponent("+filterui:imagesize-large");
+  const pinUrl = it => "https://www.bing.com/images/search?q=" + encodeURIComponent((ST === STY.games ? [it?.name, "game"] : [it?.name, it?.year, it?.country]).filter(Boolean).join(" ") + " site:pinterest.com") + "&qft=" + encodeURIComponent("+filterui:imagesize-large");
   function rows() {
+    if (FIELDS) return P.items.map((it, i) => `<div class="evo-row" data-i="${i}" style="grid-template-columns:${GRID}"><span class="evo-n">${i + 1}</span>
+      ${FIELDS.map(f => `<input class="input" data-f="${f.f}" value="${esc(it[f.f] || "")}" placeholder="${esc(f.ph)}">`).join("")}
+      <button class="icon-btn" data-up="${i}" title="Yuqoriga" ${i ? "" : "disabled"}>↑</button><button class="icon-btn" data-del="${i}" title="O'chirish">×</button></div>`).join("");
     return P.items.map((it, i) => `<div class="evo-row" data-i="${i}"><span class="evo-n">${i + 1}</span>
       ${POS ? `<input class="input" data-f="name" value="${esc(it.name)}" placeholder="Nomi"><input class="input yr" data-f="val" value="${esc(it.val)}" placeholder="Raqam"><input class="input yr" data-f="unit" value="${esc(it.unit || "")}" placeholder="Birlik"><input class="input" data-f="desc" value="${esc(it.desc || "")}" placeholder="Izoh">`
         : `<input class="input" data-f="name" value="${esc(it.name)}" placeholder="Nomi"><input class="input yr" data-f="year" value="${esc(it.year)}" placeholder="Yil"><input class="input yr" data-f="val" value="${esc(it.val)}" placeholder="Narxi / qiymati">`}
@@ -269,7 +298,7 @@ export function openEvo(view, P, ctx) {
   function cards() {
     return P.items.map((it, i) => `<div class="evo-ic${it.image ? " done" : ""}" data-i="${i}">
       <button class="evo-pic" data-img="${i}" title="Rasm tanlash">${it.image ? `<img src="${esc(it.image)}" alt="">` : `<span>${icon("camera")}</span>`}</button>
-      <b>${i + 1}. ${esc(it.name || "—")}</b><small>${esc((POS ? [it.val, it.unit] : [it.year, it.val]).filter(Boolean).join(" · "))}</small>
+      <b>${i + 1}. ${esc(it.name || "—")}</b><small>${esc(ST ? String(ST.sub?.(it) || "") : (POS ? [it.val, it.unit] : [it.year, it.val]).filter(Boolean).join(" · "))}</small>
       <div class="evo-ic-btns"><button class="btn sm" data-pin="${i}">Pinterest</button><button class="btn sm ghost" data-paste="${i}" title="Nusxalangan rasmni qo'yish">Ctrl+V</button>${it.image ? `<button class="icon-btn" data-unimg="${i}" title="Rasmni olib tashlash">×</button>` : ""}</div></div>`).join("");
   }
   function ui() {
@@ -285,32 +314,34 @@ export function openEvo(view, P, ctx) {
     } else if (st === "list") {
       body.innerHTML = `<div class="qpage"><section class="box evo-list"><div class="row evo-bar"><b>${P.items.length} ta</b><span class="grow"></span>
           <button class="btn sm" id="eAI">${icon("star")} AI qayta yozsin</button><button class="btn sm" id="eAdd">${icon("plus")} Qo'shish</button></div>
-          <div class="evo-head${POS ? " pos" : ""}">${POS ? "<span></span><span>Nomi</span><span>Raqam</span><span>Birlik</span><span>Izoh</span><span></span><span></span>" : "<span></span><span>Nomi</span><span>Yil</span><span>Narxi / qiymati</span><span></span><span></span>"}</div>
-          <div id="eRows" class="${POS ? "pos" : ""}">${rows()}</div></section></div>${foot("topic", "images")}`;
+          ${FIELDS ? `<div class="evo-head" style="grid-template-columns:${GRID}"><span></span>${FIELDS.map(f => `<span>${esc(f.label)}</span>`).join("")}<span></span><span></span></div>` : ""}<div class="evo-head${POS ? " pos" : ""}" ${FIELDS ? 'style="display:none"' : ""}>${POS ? "<span></span><span>Nomi</span><span>Raqam</span><span>Birlik</span><span>Izoh</span><span></span><span></span>" : "<span></span><span>Nomi</span><span>Yil</span><span>Narxi / qiymati</span><span></span><span></span>"}</div>
+          <div id="eRows" class="${POS ? "pos" : ""}">${rows()}</div></section></div>${foot("topic", NEXT_OF_LIST)}`;
     } else if (st === "images") {
       body.innerHTML = `<div class="qpage"><section class="box"><div class="row evo-bar"><b>${have} / ${P.items.length} rasm</b><span class="grow"></span>
           ${mob ? `<button class="btn sm gold" id="eMobAI">${icon("star")} Gemini / ChatGPT</button><button class="btn sm" data-pin="${Math.max(0, P.items.findIndex(x => !x.image))}">Pinterest</button>`
                 : `<button class="btn sm gold" id="eDraw">${icon("star")} Rasmlarni chizdirish</button><button class="btn sm" id="eAuto">${icon("star")} Flow avtomatik</button><button class="btn sm" data-pin="${Math.max(0, P.items.findIndex(x => !x.image))}">Pinterest</button>`}
           <button class="btn sm" id="eFree">${icon("star")} Bepul rasm</button><button class="btn sm" id="eImgs">${icon("camera")} Rasmlarni tanlash</button><button class="btn sm ghost" id="ePr">${icon("check")} Promptlar</button></div>
-          <div class="evo-ics${POS ? " pos" : ""}">${cards()}</div></section></div>${foot("list", "render")}`;
+          <div class="evo-ics${POS || ST?.imgRatio === "9:16" ? " pos" : ""}${ST && ST.imgRatio === "16:9" ? " wide" : ""}">${cards()}</div></section></div>${foot("list", "render")}`;
     } else {
       const musics = kitItems("music");
-      body.innerHTML = `<div class="clip-grid evo-grid"><div class="clip-stage-wrap"><div class="clip-stage"><canvas id="eCv" width="960" height="540" class="wide"></canvas></div>
+      body.innerHTML = `<div class="clip-grid evo-grid"><div class="clip-stage-wrap"><div class="clip-stage">${ST?.tall ? `<canvas id="eCv" width="540" height="960"></canvas>` : `<canvas id="eCv" width="960" height="540" class="wide"></canvas>`}</div>
           <div class="clip-play"><button class="icon-btn" id="ePlay" ${P.items.length ? "" : "disabled"}>${icon("play")}</button><span id="eTime">00:00 / ${fmt(T(), false)}</span><input type="range" id="eSeek" min="0" max="1000" value="0" style="flex:1"></div></div>
         <aside class="box stack clip-side">
-          <div class="field"><label>Har karta</label><div class="seg full" id="ePer">${(POS ? [[2, "Tez"], [3, "O'rtacha"], [4, "Sekin"]] : [[4, "Tez"], [5.5, "O'rtacha"], [6.8, "Sekin"]]).map(([v, l]) => `<button data-v="${v}" class="${+P.per === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
-          <div class="field"><label>Rasm chiqishi</label><select class="input" id="eAnim">${ANIMS.map(([v, l]) => `<option value="${v}" ${(P.anim || "mix") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+          ${ST?.custom ? `<div class="field"><label>Sarlavha</label><input class="input" id="eTitle" value="${esc(P.title || P.name || "")}"></div>
+            <div class="row" style="gap:8px"><div class="field grow"><label>Chap ustun</label><input class="input" id="eColA" value="${esc(P.colA || "BRAND")}"></div><div class="field grow"><label>O'ng ustun</label><input class="input" id="eColB" value="${esc(P.colB || "COUNTRY")}"></div></div>` : ""}
+          <div class="field"><label>${ST?.custom ? "Har qator" : "Har karta"}</label><div class="seg full" id="ePer">${(ST ? ST.per : POS ? [[2, "Tez"], [3, "O'rtacha"], [4, "Sekin"]] : [[4, "Tez"], [5.5, "O'rtacha"], [6.8, "Sekin"]]).map(([v, l]) => `<button data-v="${v}" class="${+P.per === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
+          <div class="field" ${ST?.custom || ST?.paged ? 'style="display:none"' : ""}><label>Rasm chiqishi</label><select class="input" id="eAnim">${ANIMS.map(([v, l]) => `<option value="${v}" ${(P.anim || "mix") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
           <div class="field"><label>Musiqa</label><select class="input" id="eMus"><option value="">Musiqasiz</option>
             ${P.music.kind === "own" && P.music.url ? `<option value="own" selected>${esc(P.music.name || "O'z musiqam")}</option>` : ""}
             ${musics.map(m => `<option value="${esc(m.id)}" ${P.music.kind === "kit" && P.music.id === m.id ? "selected" : ""}>${esc(m.label || m.id)}</option>`).join("")}</select>
             <button class="btn" id="eOwn">${icon("upload")} O'z musiqamni yuklash</button></div>
           <div class="field"><label>Musiqa balandligi <em>${P.musVol}%</em></label><input type="range" id="eVol" min="0" max="100" value="${P.musVol}"></div>
-          <button class="btn gold big" id="eExp" ${P.items.length ? "" : "disabled"}>${icon("download")} MP4 saqlash</button></aside></div>${foot("images", null)}`;
+          <button class="btn gold big" id="eExp" ${P.items.length ? "" : "disabled"}>${icon("download")} MP4 saqlash</button></aside></div>${foot(BACK_OF_RENDER, null)}`;
       const cv = $("#eCv"), g = cv.getContext("2d");
       const loop = () => {
         if (!alive || !cv.isConnected) return;
         if (playing) { tNow = ac.currentTime - t0; if (tNow >= T()) { stop(); tNow = 0; $("#ePlay").innerHTML = icon("play"); } }
-        drawEvo(g, cv.width, cv.height, !playing && !tNow ? Math.min(T(), evoPlan(P).per * (POS ? 3.6 : 2.4)) : tNow, P, imgs);
+        drawEvo(g, cv.width, cv.height, !playing && !tNow ? Math.min(T(), ST?.paged ? PAGED_INTRO + evoPlan(P).per * 4 : evoPlan(P).per * (POS || ST ? 3.6 : 2.4)) : tNow, P, imgs);
         $("#eTime").textContent = fmt(tNow, false) + " / " + fmt(T(), false); if (playing) $("#eSeek").value = Math.round(tNow / T() * 1000);
         raf = requestAnimationFrame(loop);
       };
@@ -328,8 +359,9 @@ export function openEvo(view, P, ctx) {
   const setImg = async (i, url) => { P.items[i].image = url; save(); await reload(); };
   body.oninput = e => {
     const tg = e.target, r = tg.closest(".evo-row");
-    if (r && tg.dataset.f) { P.items[+r.dataset.i][tg.dataset.f] = tg.value; save(); return; }
+    if (r && tg.dataset.f) { const it = P.items[+r.dataset.i]; it[tg.dataset.f] = tg.value; if (tg.dataset.f === "country" || tg.dataset.f === "countries") { it.cc = ""; flagsReady((ST?.codes?.(it) || []).filter(Boolean)); } save(); return; }
     if (tg.id === "eSub") { P.settings.subject = tg.value; save(); }
+    if (tg.id === "eTitle") { P.title = tg.value; save(); } if (tg.id === "eColA") { P.colA = tg.value; save(); } if (tg.id === "eColB") { P.colB = tg.value; save(); }
     if (tg.id === "eCnt") { P.settings.count = Math.max(3, Math.min(80, +tg.value || 20)); save(); }
     if (tg.id === "eVol") { P.musVol = +tg.value; tg.previousElementSibling.querySelector("em").textContent = P.musVol + "%"; save(); }
     if (tg.id === "eSeek") { if (playing) { stop(); $("#ePlay").innerHTML = icon("play"); } tNow = +tg.value / 1000 * T(); }
@@ -355,8 +387,8 @@ export function openEvo(view, P, ctx) {
         P.settings.subject = sub; P.settings.count = cnt; save(); if ($("#eSub")) $("#eSub").value = sub; if ($("#eCnt")) $("#eCnt").value = cnt;
       }
       if (tg.closest("#eAI")) return externalAI({ title: "Ro'yxatni AI yozsin", blocks: [{ label: "Ko'rsatma", text: prompt(P) }], placeholder: "JSON yoki «Nom | 2009 | $199» qatorlari",
-        apply: txt => { const r = parseList(txt); if (!r) return false; P.items = r.items.map(o => ({ ...o, image: null })); if (r.title && (P.name === "Evolyutsiya" || P.name === "How Many" || !P.name)) { P.name = r.title; $("#eName").value = r.title; } P.step = "list"; save(); reload(); toast(`${r.items.length} ta qo'shildi`); return true; } });
-      if (tg.closest("#eAdd")) { P.items.push({ name: "", year: "", val: "", unit: "", desc: "", prompt: "", image: null }); save(); return reload(); }
+        apply: txt => { const r = parseList(txt); if (!r) return false; P.items = r.items.map(o => ({ ...o, image: null })); if (r.colA) P.colA = r.colA; if (r.colB) P.colB = r.colB; if (r.title) P.title = r.title; if (r.title && (P.name === "Evolyutsiya" || P.name === "How Many" || P.name === ST?.name || !P.name)) { P.name = r.title; $("#eName").value = r.title; } P.step = "list"; save(); reload(); toast(`${r.items.length} ta qo'shildi`); return true; } });
+      if (tg.closest("#eAdd")) { P.items.push({ name: "", year: "", val: "", unit: "", desc: "", pre: ST === STY.death ? (P.items[0]?.pre || "After") : "", country: "", cc: "", countries: "", native: "", prompt: "", image: null }); save(); return reload(); }
       const d = tg.closest("[data-del]"); if (d) { P.items.splice(+d.dataset.del, 1); save(); return reload(); }
       const up = tg.closest("[data-up]"); if (up) { const i = +up.dataset.up; if (i > 0) { [P.items[i - 1], P.items[i]] = [P.items[i], P.items[i - 1]]; save(); return reload(); } return; }
       const un = tg.closest("[data-unimg]"); if (un) { P.items[+un.dataset.unimg].image = null; save(); return reload(); }
@@ -446,7 +478,7 @@ export function openEvo(view, P, ctx) {
         <webview data-w="flow" src="https://labs.google/fx/tools/flow" partition="persist:ai" allowpopups></webview></section>`;
     document.body.appendChild(el); renderSplit(); dragOn(el.querySelector(".fs-list"), ".fs-it");
     const chat = () => web === "gpt" || web === "gem";
-    const fmtW = POS ? "vertical 9:16" : "square 1:1";
+    const fmtW = ST ? (ST.imgFmt || "square 1:1") : POS ? "vertical 9:16" : "square 1:1";
     const one = i => (chat() ? (web === "gem" ? `Generate an image (${fmtW}, no text on the image): ` : `Draw this image in ${fmtW} format, no text on the image:\n`) : "") + imgPrompt(P.items[i]);
     const partOf = w => w === "pin" ? "persist:web" : "persist:ai", urlOf = w => w === "pin" ? pinUrl(P.items[target]) : SITES[w];
     const pinFollow = () => { if (web !== "pin") return; const w = el.querySelector('webview[data-w="pin"]'); if (w) try { w.loadURL ? w.loadURL(pinUrl(P.items[target])) : (w.src = pinUrl(P.items[target])); } catch { w.src = pinUrl(P.items[target]); } };
@@ -491,14 +523,14 @@ export function openEvo(view, P, ctx) {
     const v = await modal(`<h3>Rasmlarni chizdirish</h3><p class="muted">${left.length} ta rasm uchun ko'rsatma nusxalanadi va AI ochiladi. U rasmlarni birma-bir chizadi — har birini galereyaga saqlang. Keyin shu yerda «Rasmlarni tanlash»ni bosib, hammasini tartib bilan belgilang: bo'sh kartalarga ketma-ket tushadi.</p>`,
       [{ v: "cancel", l: t("Yopish"), cls: "ghost" }, { v: "gpt", l: "ChatGPT" }, { v: "gem", l: "Gemini", cls: "gold" }]);
     if (v !== "gem" && v !== "gpt") return;
-    await copyText(`Draw these ${left.length} images one by one (one image per reply, ${POS ? "vertical 9:16" : "square 1:1"}, no text on the images). After each image wait until I write "next".\n\n` + list);
+    await copyText(`Draw these ${left.length} images one by one (one image per reply, ${ST ? (ST.imgFmt || "square 1:1") : POS ? "vertical 9:16" : "square 1:1"}, no text on the images). After each image wait until I write "next".\n\n` + list);
     turon.shell.open(v === "gem" ? "https://gemini.google.com/app" : "https://chatgpt.com/");
   }
   // Bepul rasm (ro'yxatsiz): rasmi yo'q kartalar uchun navbat bilan
   let freeRun = null;
   async function freeImgs() {
     if (freeRun) { freeRun.stop = true; return; }
-    const jobs = P.items.map((it, i) => ({ n: i, prompt: imgPrompt(it), ratio: "9:16", name: "evo-" + (i + 1) })).filter(j => !P.items[j.n].image && P.items[j.n].name);
+    const jobs = P.items.map((it, i) => ({ n: i, prompt: imgPrompt(it), ratio: ST?.imgRatio || "9:16", name: "evo-" + (i + 1) })).filter(j => !P.items[j.n].image && P.items[j.n].name);
     if (!jobs.length) return toast(P.items.length ? "Hamma kartalarda rasm bor." : "Avval ro'yxatni yarating.");
     freeRun = { stop: false }; const run = freeRun;
     toast(`${jobs.length} ta rasm navbat bilan yaratiladi. Qayta bosilsa to'xtaydi.`);

@@ -457,3 +457,5 @@ html.mobile .topbar .brand img { height: 40px; }
 .evo-ics.pos .evo-pic { aspect-ratio: 9 / 16; background: #111; }
 .evo-ics.pos .evo-pic img { object-fit: cover; }
 @media (max-width: 860px) { #eRows.pos .evo-row, .evo-head.pos { grid-template-columns: 20px minmax(0, 1fr) 54px 64px minmax(0, 1fr) 28px 28px; } }
+.evo-ics.wide .evo-pic { aspect-ratio: 16 / 10; }
+.evo-ics.wide .evo-pic img { object-fit: cover; }
