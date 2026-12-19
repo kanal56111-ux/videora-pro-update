@@ -32,6 +32,14 @@ export function newMonsterProject() {
   return { id: uid(), version: 3, kind: "monster", template: "monster", topic: "creatures", name: "Monster Size", step: "topic",
     settings: { ratio: "16:9", lang: "uz", count: 30, subject: "", per: 6 }, items: [], look: { music: "file-4", musVol: 50, bg: "sky", chan: "", titleOn: true, speed: "mid", m9: { myst: true } }, yt: null, export: { quality: "1080p" } };
 }
+// Size Shorts: 9:16, har qahramon alohida kartochka (tepada haqiqiy rasm, o'rtada siluet, pastda nomi va bo'yi)
+export function newSizeShortsProject() {
+  const p = newMonsterProject();
+  Object.assign(p, { mode: "cards", name: "Size Shorts", topic: "creatures" });
+  Object.assign(p.settings, { ratio: "9:16", count: 8, per: 3.4 });
+  Object.assign(p.look, { titleOn: true, speed: "off", m9: { hook: false, key: false, flag: false, myst: false }, csub: "Size comparison" });
+  return p;
+}
 // Comparison (Kampirish): haqiqiy narsalarni haqiqiy o'lchami bilan taqqoslash — Monster dvigatelida
 export const COMPARE_TOPICS = [
   ["animals", "Odamdan baland hayvonlar", "real animals compared with an average adult human (1.75 m): from small pets to the tallest and longest animals (giraffe, elephant, whales…). Include exactly one item \"Human\" (name in the video language) with height 1.75"],
@@ -61,6 +69,9 @@ function sync(P, imgs, pops = [], extra = {}) {
   MN.lang = langName(P.settings.lang); MN.narr = !!P.look.narr; MN.speed = P.look.speed || "off"; MN.fmt = "wide"; MN.pl = null; MN.mix = null; MN._sky = null;
   if (mw.MN9) Object.assign(mw.MN9, m9(P));
   MN.bgImg = extra.bg || null;
+  // Size Shorts (kartochka) rejimi
+  MN.mode = P.mode === "cards" ? "cards" : ""; MN.ctitle = P.look.ctitle || P.name; MN.csub = P.look.csub ?? "Size comparison"; MN.ctOn = P.look.titleOn !== false; MN._cbg = null;
+  if (MN.mode === "cards" && mw.MN9) Object.assign(mw.MN9, { hook: false, key: false });
   if (P.look.music === "own" && extra.mus && mw.MNX) { if (mw.MNX.file !== extra.mus) { mw.MNX.file = extra.mus; mw.MNX.buf = null; } MN.music = "mn-own"; }
   else if (P.look.music === "own") MN.music = "none";
   // ovozli izoh: nomlar, bo'ylar yoki til o'zgarsa ovoz qaytadan tayyorlanadi
@@ -100,7 +111,7 @@ export function openMonster(view, P, ctx) {
   const loadImgs = () => Promise.all(P.items.map(x => x.image ? new Promise(ok => { const im = new Image(); im.onload = () => ok(keyCached(x.image, im) || im); im.onerror = () => ok(null); im.src = x.image; }) : null)).then(a => { imgs = a; });
   const save = debounce(async () => { const my = ++saving; renderSteps(); try { await turon.projects.save(P); } catch (e) { toast(errorText(e), true); } }, 500);
   view.innerHTML = `<div class="qflow"><header class="qtop"><div class="qtop-left"><button class="btn sm ghost" id="mBack" title="Bosh sahifaga qaytish">${icon("chevL")} ${t("Bosh sahifa")}</button>
-    <div class="crumb"><span class="crumb-topic">${P.mode === "compare" ? "Comparison" : "Monster Size"}</span><input class="crumb-name" id="mName" value="${esc(P.name)}"></div></div><nav class="steps" id="mSteps"></nav><div class="qtop-right"></div></header><div class="qbody" id="mBody"></div></div>`;
+    <div class="crumb"><span class="crumb-topic">${P.mode === "compare" ? "Comparison" : P.mode === "cards" ? "Size Shorts" : "Monster Size"}</span><input class="crumb-name" id="mName" value="${esc(P.name)}"></div></div><nav class="steps" id="mSteps"></nav><div class="qtop-right"></div></header><div class="qbody" id="mBody"></div></div>`;
   $("#mBack").onclick = async () => { await turon.projects.save(P); ctx.exit(); };
   $("#mName").oninput = e => { P.name = e.target.value || "Monster Size"; save(); };
   const can = st => st === "topic" || st === "list" || P.items.length > 0;
@@ -352,23 +363,25 @@ Return only JSON: {"title":"...","items":[{"name":"...","name_en":"...","height_
   /* ---- Sozlamalar (Videora'dagidek alohida qadam, ikki ustun) ---- */
   function stSettings(body) {
     let alive = true, ownAudio = null;
+    const CARDS = P.mode === "cards";
     const stopOwn = () => { try { ownAudio?.pause(); } catch {} ownAudio = null; };
     const sel = (id, opts, cur) => `<select class="input" id="${id}">${opts.map(([v, l]) => `<option value="${v}" ${String(cur) === String(v) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
     const sw = (on, attr) => `<button class="switch${on ? " on" : ""}" ${attr}></button>`;
     const render = () => {
       if (!alive) return;
-      const L = P.look, M9 = m9(P), musics = kitItems("music"), per = +P.settings.per || 6;
+      const L = P.look, M9 = m9(P), musics = kitItems("music"), per = +P.settings.per || (CARDS ? 3.4 : 6);
       body.innerHTML = `<div class="qpage"><div class="mset">
-        <div class="mset-c"><label>Personaj uchun vaqt <b id="sPerV">${per} s</b></label><input type="range" id="sPer" min="4" max="10" step="0.5" value="${per}"></div>
-        <div class="mset-c"><label>Kanal nomi (yerda, xira)</label><input class="input" id="rChan" value="${esc(L.chan)}" placeholder="@kanal"></div>
-        <div class="mset-c"><label>Figuralar kattaligi</label>${sel("r9Big", [[3, "Avvalgidek (mayda)"], [1.5, "Katta"], [1.2, "Juda katta (gigant)"]], M9.big)}</div>
+        <div class="mset-c"><label>Personaj uchun vaqt <b id="sPerV">${per} s</b></label><input type="range" id="sPer" min="${CARDS ? 2.4 : 4}" max="${CARDS ? 6 : 10}" step="${CARDS ? 0.2 : 0.5}" value="${per}"></div>
+        <div class="mset-c"><label>Kanal nomi${CARDS ? "" : " (yerda, xira)"}</label><input class="input" id="rChan" value="${esc(L.chan)}" placeholder="@kanal"></div>
+        ${CARDS ? `<div class="mset-c"><label>Sarlavha (qizil)</label><input class="input" id="cTitle" maxlength="40" value="${esc(L.ctitle || P.name)}"></div>
+        <div class="mset-c"><label>Sarlavha ostidagi yozuv</label><input class="input" id="cSub" maxlength="40" value="${esc(L.csub ?? "Size comparison")}"></div>` : `<div class="mset-c"><label>Figuralar kattaligi</label>${sel("r9Big", [[3, "Avvalgidek (mayda)"], [1.5, "Katta"], [1.2, "Juda katta (gigant)"]], M9.big)}</div>
         <div class="mset-c"><label>Yozuvlar kattaligi</label>${sel("r9Tf", [[1, "Avvalgidek"], [1.4, "Katta"], [1.8, "Juda katta"]], M9.tf)}</div>
         <div class="mset-c row-sw"><label>Yozuv terilib chiqsin (klaviatura ovozi bilan)</label>${sw(M9.key, 'data-m9="key"')}</div>
         <div class="mset-c row-sw"><label>Nom ustida davlat bayrog'i</label>${sw(M9.flag, 'data-m9="flag"')}</div>
         <div class="mset-c row-sw"><label>Boshida huk (personajlar birma-bir chiqadi)</label>${sw(M9.hook, 'data-m9="hook"')}</div>
         <div class="mset-c"><label>Huk yozuvi</label><input class="input" id="r9Htxt" maxlength="40" value="${esc(M9.htxt)}"></div>
         <div class="mset-c"><label>Tezlik (kichiklar tez, gigantlar sekin)</label>${sel("sSpeed", [["off", "Bir xil"], ["mid", "O'rtacha"], ["strong", "Kuchli"]], L.speed || "off")}</div>
-        <div class="mset-c row-sw"><label>Hukda eng katta gigant sir bo'lsin (qora soya va «?»)</label>${sw(M9.myst, 'data-m9="myst"')}</div>
+        <div class="mset-c row-sw"><label>Hukda eng katta gigant sir bo'lsin (qora soya va «?»)</label>${sw(M9.myst, 'data-m9="myst"')}</div>`}
         <div class="mset-c"><label>Fon</label><div class="row wrap" style="gap:6px"><button class="btn sm" id="rBg">${icon("image")} O'z fonimni yuklash</button>${L.bgImg ? `<button class="btn sm ghost" id="rBgX">${icon("x")} Standart osmon</button>` : ""}</div></div>
         <div class="mset-c row-sw"><label>Boshida sarlavha</label>${sw(L.titleOn, 'id="rTitle"')}</div>
         <div class="mset-c"><label>Fon musiqasi</label><select class="input" id="rMus"><option value="none">Musiqasiz</option>${L.ownMusic ? `<option value="own" ${L.music === "own" ? "selected" : ""}>🎵 O'z musiqangiz: ${esc(L.ownMusicName || "fayl")}</option>` : ""}${musics.map(x => `<option value="${x.id}" ${L.music === x.id ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select>
@@ -420,6 +433,8 @@ Return only JSON: {"title":"...","items":[{"name":"...","name_en":"...","height_
       if (tg.id === "rVol") { L.musVol = +tg.value; $("#rVolV").textContent = tg.value + "%"; if (ownAudio) ownAudio.volume = L.musVol / 100; save(); }
       if (tg.id === "rChan") { L.chan = tg.value; save(); }
       if (tg.id === "r9Htxt") { m9(P).htxt = tg.value; save(); }
+      if (tg.id === "cTitle") { L.ctitle = tg.value; save(); }
+      if (tg.id === "cSub") { L.csub = tg.value; save(); }
     };
     body.onchange = e => {
       const id = e.target.id;
@@ -453,7 +468,7 @@ Return only JSON: {"title":"...","items":[{"name":"...","name_en":"...","height_
         <div class="row wrap" style="gap:6px;margin-top:6px"><button class="btn sm" id="rThNew">🎲 Boshqa variant</button><button class="btn sm gold" id="rCover">${icon("image")} Muqovani saqlash (PNG)</button></div></div></aside></div>${foot("settings", "seo", "SEO'ga o'tish")}`;
     body.querySelectorAll("[data-go2]").forEach(b => { b.onclick = () => go(b.dataset.go2); });
     const cv = $("#cv"), g = cv.getContext("2d"); let surf = null;
-    const TALL = P.settings.ratio === "9:16", BW = TALL ? 1080 : 1920, BH = TALL ? 1920 : 1080;
+    const CARDS = P.mode === "cards", TALL = P.settings.ratio === "9:16" && !CARDS, BW = TALL || CARDS ? 1080 : 1920, BH = TALL || CARDS ? 1920 : 1080;
     const fit = () => { const r = $("#stageWrap").getBoundingClientRect(), sc = Math.min((r.width - 24) / BW, (r.height - 20) / BH), w = Math.floor(BW * sc), h = Math.floor(BH * sc); $("#stage").style.width = w + "px"; $("#stage").style.height = h + "px"; cv.width = w; cv.height = h; surf = mw.document.createElement("canvas"); surf.width = w; surf.height = TALL ? Math.round(w * 9 / 16) : h; draw(); };
     function vidLive(tt) {
       const a = mw.mnPopActive ? mw.mnPopActive(tt) : [], on = a.map(z => z.v);

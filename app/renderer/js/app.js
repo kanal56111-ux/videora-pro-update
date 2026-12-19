@@ -4,7 +4,7 @@ import { TEMPLATES, TOPICS, cover, topicOf, DEFAULT_MODELS, PROVIDERS, UI_LANGS,
 import { t, setUiLang } from "./i18n.js";
 import { newQuizProject, openQuiz } from "./quiz/flow.js";
 import { newStoryProject, newReadyProject, newCustomProject, openStory } from "./story/flow.js";
-import { newMonsterProject, newComparisonProject, openMonster } from "./monster/flow.js";
+import { newMonsterProject, newComparisonProject, newSizeShortsProject, openMonster } from "./monster/flow.js";
 import { newMontajProject, openMontaj } from "./montaj/flow.js";
 import { newClipProject, openClip } from "./clip/flow.js";
 import { newTilesProject, openTiles } from "./tiles/flow.js";
@@ -78,6 +78,7 @@ const FORMATS = {
     { id: "stickman", name: "Stickman", img: "sh-stickman", go: ["topics", "stickman"] },
     { id: "comparison", name: "Comparison", img: "sh-comparison", go: ["topics", "comparison"] },
     { id: "monster", name: "Monster", img: "sh-monster", go: ["topic", "monster", "creatures"] },
+    { id: "sizeshorts", name: "Size Shorts", img: "sh-sizeshorts", go: ["topic", "sizeshorts", "creatures"] },
     { id: "football", name: "Futbol", img: "sh-football", go: ["topic", "quiz", "football"], wide: true },
     { id: "tiles", name: "Tiles Hop", img: "sh-tiles", go: ["new", "tiles"], beta: true, wide: true },
     { id: "clip", name: "Shorts qirqish", img: "sh-clip", go: ["new", "clip"], wide: true }
@@ -217,9 +218,9 @@ function topics(tplId = "quiz") {
 async function startTopic(tplId, topicId) {
   if (topicOf(tplId, topicId)?.soon) { toast("Bu yo'nalish keyingi bosqichda qo'shiladi."); return; }
   try {
-    const p = tplId === "quiz" ? newQuizProject(topicId) : tplId === "monster" ? newMonsterProject() : tplId === "comparison" ? newComparisonProject(topicId) : await newStoryProject(tplId, topicId);
+    const p = tplId === "quiz" ? newQuizProject(topicId) : tplId === "monster" ? newMonsterProject() : tplId === "sizeshorts" ? newSizeShortsProject() : tplId === "comparison" ? newComparisonProject(topicId) : await newStoryProject(tplId, topicId);
     p.settings.lang = app.settings.lastLang || "uz";
-    if (app.fmt && p.settings) p.settings.ratio = app.fmt;
+    if (app.fmt && p.settings && tplId !== "sizeshorts") p.settings.ratio = app.fmt;
     await turon.projects.save(p);
     openProject(p.id, p);
   } catch (e) { toast(errorText(e), true); }
