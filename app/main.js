@@ -1021,22 +1021,29 @@ ipcMain.handle("media:save", async (e, projectId, name, buffer) => {
 // loyihaga nusxalanib, ovoz bo'limiga yuboriladi. 20 daqiqadan keyin yoki to'xtatilganda kuzatuv tugaydi.
 let dlWatch = null;
 function dlStop() { if (dlWatch) { try { dlWatch.w.close(); } catch {} clearTimeout(dlWatch.t); dlWatch = null; } }
-ipcMain.handle("dl:watch", (e, projectId) => {
+// kind: "audio" (AI Studio ovozi) yoki "image" (Chrome'dagi Flow / ChatGPT rasmlari, zip ham)
+ipcMain.handle("dl:watch", (e, projectId, kind = "audio") => {
   dlStop();
   const dir = app.getPath("downloads"), since = Date.now() - 2000, seen = new Set(), wc = e.sender;
+  const RX = kind === "image" ? /\.(png|jpe?g|webp|zip)$/i : /\.(mp3|wav|m4a|ogg|aac|flac)$/i;
   const check = async name => {
-    if (!dlWatch || seen.has(name) || !/\.(mp3|wav|m4a|ogg|aac|flac)$/i.test(name)) return;
+    if (!dlWatch || seen.has(name) || !RX.test(name)) return;
     const file = path.join(dir, name);
     try {
       let st = await fsp.stat(file); if (st.mtimeMs < since) return;
       for (let i = 0; i < 20; i++) { await new Promise(r => setTimeout(r, 500)); const s2 = await fsp.stat(file); if (s2.size === st.size && s2.size > 0) break; st = s2; }
       if (!dlWatch || seen.has(name)) return; seen.add(name);
+      if (kind === "image") {
+        const files = /\.zip$/i.test(name) ? unzipImages(await fsp.readFile(file)) : [{ name, data: await fsp.readFile(file) }];
+        for (const f of files) { const dest = await mediaPath(projectId, safeName(f.name)); await fsp.writeFile(dest, f.data); if (!wc.isDestroyed()) wc.send("flow:image", { url: dataUrl(dest), name: f.name }); }
+        return;
+      }
       const dest = await mediaPath(projectId, safeName(name)); await fsp.copyFile(file, dest);
       if (!wc.isDestroyed()) wc.send("web:audio", { url: dataUrl(dest), name });
     } catch {}
   };
   const w = fs.watch(dir, (ev, name) => { if (name) check(String(name)); });
-  dlWatch = { w, t: setTimeout(dlStop, 20 * 60 * 1000) };
+  dlWatch = { w, t: setTimeout(dlStop, (kind === "image" ? 60 : 20) * 60 * 1000) };
   return dir;
 });
 ipcMain.handle("dl:stop", () => { dlStop(); return true; });

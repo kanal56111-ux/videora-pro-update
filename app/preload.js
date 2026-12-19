@@ -19,7 +19,7 @@ contextBridge.exposeInMainWorld("turon", {
   flow: {
     open: projectId => call("flow:open", projectId),
     target: projectId => call("web:target", projectId),
-    watchDownloads: projectId => call("dl:watch", projectId), stopDownloads: () => call("dl:stop"),
+    watchDownloads: (projectId, kind) => call("dl:watch", projectId, kind), stopDownloads: () => call("dl:stop"),
     onAudio: fn => { const h = (e, d) => fn(d); ipcRenderer.on("web:audio", h); return () => ipcRenderer.removeListener("web:audio", h); },
     status: () => call("flow:status"),
     start: opts => call("flow:start", opts),

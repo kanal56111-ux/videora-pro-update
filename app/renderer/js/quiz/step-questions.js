@@ -614,7 +614,7 @@ export function renderQuestions(body, state) {
       <button class="btn sm" data-fscopy="${i}">${icon("copy")} Nusxalash</button></div>`).join("");
     paintIcons?.(box);
   }
-  function closeSplit() { document.querySelector(".flowsplit")?.remove(); }
+  function closeSplit() { if (document.querySelector(".flowsplit")) { document.querySelector(".flowsplit").remove(); turon.flow.stopDownloads?.(); } }
   async function openSplit() {
     if (!P.questions.length) return toast("Avval savollarni yarating.", true);
     if (turon.platform === "mobile") return mobilePanel("flow");
@@ -626,8 +626,8 @@ export function renderQuestions(body, state) {
     el.innerHTML = `<section class="fs-left"><div class="fs-head"><h3>Rasmlar · ${P.questions.length}</h3><span class="grow"></span>
         <button class="btn sm" data-fsall>${icon("copy")} Hammasini nusxalash</button><button class="icon-btn" data-fsx title="Yopish">${icon("x")}</button></div>
       <div class="fs-list"></div></section>
-      <section class="fs-right"><div class="fs-tabs"><button class="on" data-fsweb="flow">Google Flow</button><button data-fsweb="gpt">ChatGPT</button></div>
-        <webview data-w="flow" src="https://labs.google/fx/tools/flow" partition="persist:flow" allowpopups></webview></section>`;
+      <section class="fs-right"><div class="fs-tabs"><button class="on" data-fsweb="flow">Google Flow</button><button data-fsweb="gpt">ChatGPT</button><span class="grow"></span><button data-fsext title="Chrome'da ochiladi; yuklab olingan rasmlar savollarga o'zi tushadi">${icon("ext")} Chrome'da ochish</button></div>
+        <webview data-w="flow" src="https://labs.google/fx/tools/flow" partition="persist:ai" allowpopups></webview></section>`;
     document.body.appendChild(el); paintIcons?.(el); renderSplit();
     el.onclick = e => {
       if (e.target.closest("[data-fsx]")) return closeSplit();
@@ -637,6 +637,14 @@ export function renderQuestions(body, state) {
         web = tb.dataset.fsweb; el.querySelectorAll("[data-fsweb]").forEach(b => b.classList.toggle("on", b === tb));
         const right = el.querySelector(".fs-right"); right.querySelectorAll("webview").forEach(w => { w.style.display = w.dataset.w === web ? "" : "none"; });
         if (!right.querySelector(`webview[data-w="${web}"]`)) right.insertAdjacentHTML("beforeend", `<webview data-w="gpt" src="https://chatgpt.com/" partition="persist:ai" allowpopups></webview>`);
+        return;
+      }
+      // Zaxira: Google dastur ichida kirishni to'ssa — sayt oddiy Chrome'da ochiladi, «Yuklanmalar» papkasidagi yangi rasmlar savollarga tushadi
+      const ext = e.target.closest("[data-fsext]");
+      if (ext) {
+        const url = web === "gpt" ? "https://chatgpt.com/" : "https://labs.google/fx/tools/flow";
+        (turon.shell.browser || turon.shell.open)(url);
+        turon.flow.watchDownloads?.(P.id, "image").then(() => { ext.classList.add("on"); ext.innerHTML = `<span class="spin"></span> Yuklanmalar kuzatilmoqda`; }).catch(er => toast(errorText(er), true));
         return;
       }
       const one = i => (web === "gpt" ? `Draw this image in 16:9 landscape format, no text on the image:\n` : "") + (P.questions[i].imagePrompt || P.questions[i].q);

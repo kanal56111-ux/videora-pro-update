@@ -423,3 +423,4 @@ html.mobile .topbar .brand img { height: 40px; }
 .fs-tabs button { padding: 7px 14px; border-radius: 9px; border: 1px solid var(--line); background: transparent; color: var(--text); font-weight: 700; cursor: pointer; }
 .fs-tabs button.on { background: linear-gradient(90deg, #7b5cff, #b05cf5); border-color: transparent; color: #fff; }
 .fs-right webview { flex: 1; min-height: 0; }
+.fs-tabs .grow { flex: 1; } .fs-tabs [data-fsext] { display: inline-flex; align-items: center; gap: 6px; } .fs-tabs [data-fsext] svg { width: 15px; height: 15px; } .fs-tabs [data-fsext].on { border-color: #34d399; color: #34d399; }
