@@ -6,7 +6,7 @@ import { exportVideo } from "../quiz/export.js";
 import { loadBuffer, wavFrom } from "../quiz/audio.js";
 import { loadKit, items as kitItems, musicBuffer } from "../quiz/oldkit.js";
 
-const THEMES = {
+export const THEMES = {
   neon: { name: "Neon", bg: ["#12052e", "#3a0a5e", "#ff2d95"], tile: "#ff4fd8", glow: "#ff2d95", ball: ["#ffffff", "#ff7ce0", "#b0179a"] },
   ocean: { name: "Okean", bg: ["#020b2a", "#06306b", "#19c3ff"], tile: "#4fd8ff", glow: "#19c3ff", ball: ["#ffffff", "#8be9ff", "#1477c9"] },
   sunset: { name: "Quyosh", bg: ["#1a0612", "#6b1230", "#ffb02e"], tile: "#ffb02e", glow: "#ff6a2e", ball: ["#ffffff", "#ffd27a", "#d9501a"] },
@@ -18,7 +18,7 @@ export function newTilesProject() {
 }
 
 /* ---------- ritm (zarbalar) topish ---------- */
-function beatsOf(buf, from, len, sens = 1) {
+export function beatsOf(buf, from, len, sens = 1) {
   const rate = buf.sampleRate, ch = buf.numberOfChannels, s0 = Math.floor(from * rate), n = Math.floor(len * rate);
   const hop = 512, frames = Math.floor(n / hop), e = new Float32Array(frames);
   const data = []; for (let c = 0; c < ch; c++) data.push(buf.getChannelData(c));
@@ -43,14 +43,14 @@ function beatsOf(buf, from, len, sens = 1) {
   return out;
 }
 // Sahna rejasi: har zarbaga bitta plita (yo'lak −1…1), shar zarbalar orasida yoy bo'ylab uchadi
-function planOf(beats, seed) {
+export function planOf(beats, seed) {
   let r = seed || 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
   let x = 0; const tiles = [{ t: 0, x: 0 }];
   for (const b of beats) { x = Math.max(-1, Math.min(1, x + (rnd() - 0.5) * 1.3)); tiles.push({ t: b, x: Math.round(x * 4) / 4 }); }
   return tiles;
 }
 const SPEED = 9;   // metr/soniya — oldinga harakat
-function drawScene(x, W, H, tt, tiles, th, title) {
+export function drawScene(x, W, H, tt, tiles, th, title) {
   x.setTransform(1, 0, 0, 1, 0, 0);
   const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, th.bg[0]); g.addColorStop(0.62, th.bg[1]); g.addColorStop(1, th.bg[0]); x.fillStyle = g; x.fillRect(0, 0, W, H);
   // yulduzlar

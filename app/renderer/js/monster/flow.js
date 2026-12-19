@@ -37,7 +37,8 @@ export function newSizeShortsProject() {
   const p = newMonsterProject();
   Object.assign(p, { mode: "cards", name: "Size Shorts", topic: "creatures" });
   Object.assign(p.settings, { ratio: "9:16", count: 8, per: 3.4 });
-  Object.assign(p.look, { titleOn: true, speed: "off", m9: { hook: false, key: false, flag: false, myst: false }, csub: "Size comparison" });
+  Object.assign(p.look, { titleOn: true, speed: "off", m9: { hook: false, key: false, flag: false, myst: false }, csub: "Size comparison",
+    bgImg: "app://turon/assets/monster/sizeshorts-bg.jpg", ownMusic: "app://turon/assets/monster/sizeshorts-music.mp3", ownMusicName: "Inside an empty room", music: "own" });
   return p;
 }
 // Comparison (Kampirish): haqiqiy narsalarni haqiqiy o'lchami bilan taqqoslash — Monster dvigatelida

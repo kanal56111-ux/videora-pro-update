@@ -424,3 +424,16 @@ html.mobile .topbar .brand img { height: 40px; }
 .fs-tabs button.on { background: linear-gradient(90deg, #7b5cff, #b05cf5); border-color: transparent; color: #fff; }
 .fs-right webview { flex: 1; min-height: 0; }
 .fs-tabs .grow { flex: 1; } .fs-tabs [data-fsext] { display: inline-flex; align-items: center; gap: 6px; } .fs-tabs [data-fsext] svg { width: 15px; height: 15px; } .fs-tabs [data-fsext].on { border-color: #34d399; color: #34d399; }
+/* Evolyutsiya va Tiles Hop VS */
+.evo-grid .clip-stage-wrap { align-items: stretch; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.evo-grid .clip-stage { flex: none; }
+.evo-grid .clip-stage canvas.wide { max-height: 52vh; width: auto; max-width: 100%; }
+.evo-row { display: grid; grid-template-columns: 46px minmax(0, 1fr) 70px 90px 34px 34px; gap: 6px; align-items: center; margin-bottom: 6px; }
+.evo-th, .vs-pic { border: 1px dashed rgba(255,255,255,.25); background: rgba(255,255,255,.04); border-radius: 8px; color: #aaa; overflow: hidden; padding: 0; cursor: pointer; }
+.evo-th { width: 46px; height: 46px; }
+.evo-th img, .vs-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vs-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.vs-slot { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; align-items: start; }
+.vs-pic { width: 92px; height: 92px; font-size: 12px; }
+.vs-slot select { flex: 1; min-width: 0; }
+@media (max-width: 860px) { .vs-slots { grid-template-columns: 1fr; } .evo-row { grid-template-columns: 40px minmax(0, 1fr) 56px 70px 30px 30px; } }
