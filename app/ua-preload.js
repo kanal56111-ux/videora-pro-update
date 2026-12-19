@@ -1,4 +1,4 @@
-// Faqat AI oynalari (persist:ai) uchun: sahifa skriptlari navigator.userAgentData orqali brauzerni tekshiradi.
+// Veb oynalar (persist:flow / persist:ai / persist:web) uchun: sahifa skriptlari navigator.userAgentData orqali brauzerni tekshiradi.
 // Electron'da u yerda «Google Chrome» yo'q — oddiy Chrome qiymatlari beriladi. Boshqa hech narsa o'zgarmaydi.
 const { webFrame } = require("electron");
 const full = process.versions.chrome || "130.0.0.0", major = full.split(".")[0];

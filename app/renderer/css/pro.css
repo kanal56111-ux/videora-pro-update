@@ -418,3 +418,8 @@ html.mobile .topbar .brand img { height: 40px; }
 .aipanel:not(:has(.aip-side)) .aip-card { width: 100%; }
 .pw-ai.deepseek .pw-dot, .pw-dot.deepseek { background: #4d6bfe; }
 .aipanel .aip-side { background: #120f30; }
+.fs-right { flex-direction: column; }
+.fs-tabs { display: flex; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.fs-tabs button { padding: 7px 14px; border-radius: 9px; border: 1px solid var(--line); background: transparent; color: var(--text); font-weight: 700; cursor: pointer; }
+.fs-tabs button.on { background: linear-gradient(90deg, #7b5cff, #b05cf5); border-color: transparent; color: #fff; }
+.fs-right webview { flex: 1; min-height: 0; }

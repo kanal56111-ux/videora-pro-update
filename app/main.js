@@ -534,7 +534,7 @@ function setupWebPartitions() {
   for (const part of ["persist:flow", "persist:web", "persist:ai"]) {
     const ses = session.fromPartition(part);
     ses.setUserAgent(ua);
-    if (part === "persist:ai") ses.setPreloads([path.join(__dirname, "ua-preload.js")]);
+    ses.setPreloads([path.join(__dirname, "ua-preload.js")]);   // barcha veb oynalar (Flow, AI, rasm qidirish) o'zini oddiy Chrome deb ko'rsatadi — Google kirishni to'smaydi
     // Google saytlari (AI Studio) oynani «Client Hints» bo'yicha tekshiradi: Electron'da u yerda «Google Chrome» yo'q,
     // shuning uchun AI Studio ovoz yaratishni «permission denied» bilan rad etardi. Oddiy Chrome yuboradigan qiymatlar beriladi.
     const major = (process.versions.chrome || "130").split(".")[0], full = process.versions.chrome || major + ".0.0.0";

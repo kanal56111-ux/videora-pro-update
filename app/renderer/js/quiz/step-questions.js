@@ -621,16 +621,27 @@ export function renderQuestions(body, state) {
     await turon.flow.target(P.id);
     closePanel(); closeSplit();
     if (target < 0 || P.questions[target]?.image) { target = nextTarget(); markTarget(); }
+    let web = "flow";
     const el = document.createElement("div"); el.className = "flowsplit";
     el.innerHTML = `<section class="fs-left"><div class="fs-head"><h3>Rasmlar · ${P.questions.length}</h3><span class="grow"></span>
         <button class="btn sm" data-fsall>${icon("copy")} Hammasini nusxalash</button><button class="icon-btn" data-fsx title="Yopish">${icon("x")}</button></div>
       <div class="fs-list"></div></section>
-      <section class="fs-right"><webview src="https://labs.google/fx/tools/flow" partition="persist:flow" allowpopups></webview></section>`;
+      <section class="fs-right"><div class="fs-tabs"><button class="on" data-fsweb="flow">Google Flow</button><button data-fsweb="gpt">ChatGPT</button></div>
+        <webview data-w="flow" src="https://labs.google/fx/tools/flow" partition="persist:flow" allowpopups></webview></section>`;
     document.body.appendChild(el); paintIcons?.(el); renderSplit();
     el.onclick = e => {
       if (e.target.closest("[data-fsx]")) return closeSplit();
-      if (e.target.closest("[data-fsall]")) return copyText(P.questions.map((q, i) => `${i + 1}. ${q.imagePrompt || q.q}`).join("\n\n"));
-      const c = e.target.closest("[data-fscopy]"); if (c) { target = +c.dataset.fscopy; markTarget(); renderSplit(); return copyText(P.questions[target].imagePrompt || P.questions[target].q); }
+      // o'ng tomonda Flow yoki ChatGPT (ChatGPT AI oynasidagi hisob bilan); yuklab olingan rasmlar savollarga o'zi tushadi
+      const tb = e.target.closest("[data-fsweb]");
+      if (tb) {
+        web = tb.dataset.fsweb; el.querySelectorAll("[data-fsweb]").forEach(b => b.classList.toggle("on", b === tb));
+        const right = el.querySelector(".fs-right"); right.querySelectorAll("webview").forEach(w => { w.style.display = w.dataset.w === web ? "" : "none"; });
+        if (!right.querySelector(`webview[data-w="${web}"]`)) right.insertAdjacentHTML("beforeend", `<webview data-w="gpt" src="https://chatgpt.com/" partition="persist:ai" allowpopups></webview>`);
+        return;
+      }
+      const one = i => (web === "gpt" ? `Draw this image in 16:9 landscape format, no text on the image:\n` : "") + (P.questions[i].imagePrompt || P.questions[i].q);
+      if (e.target.closest("[data-fsall]")) return copyText(web === "gpt" ? `Draw these ${P.questions.length} images one by one (one image per reply, 16:9, no text on the images). After each image wait until I write "next".\n\n` + P.questions.map((q, i) => `${i + 1}. ${q.imagePrompt || q.q}`).join("\n\n") : P.questions.map((q, i) => `${i + 1}. ${q.imagePrompt || q.q}`).join("\n\n"));
+      const c = e.target.closest("[data-fscopy]"); if (c) { target = +c.dataset.fscopy; markTarget(); renderSplit(); return copyText(one(target)); }
       const it = e.target.closest("[data-fsq]"); if (it) { target = +it.dataset.fsq; markTarget(); renderSplit(); }
     };
   }
