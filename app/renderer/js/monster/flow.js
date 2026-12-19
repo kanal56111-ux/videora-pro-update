@@ -351,11 +351,26 @@ Return only JSON: {"title":"...","items":[{"name":"...","name_en":"...","height_
       if (tg.closest("#iFlow")) {
         turon.flow.target(P.id); document.querySelector(".webpanel")?.remove();
         const el = document.createElement("aside"); el.className = "webpanel";
-        el.innerHTML = `<div class="wp-head"><b>Google Flow</b><span class="wp-hint">Promptni bosing (nusxalanadi) → Flow'da yarating → yuklab oling: rasm belgilangan qahramonga tushadi</span><button class="icon-btn" data-wclose>${icon("x")}</button></div>
+        const SITES = { flow: "https://labs.google/fx/tools/flow", gpt: "https://chatgpt.com/", gem: "https://gemini.google.com/app" };
+        let web = "flow";
+        const one = x => (web === "flow" ? "" : `Draw this image in ${mode === "real" ? "16:9 landscape" : "9:16 vertical"} format, no text on the image:\n`) + pr(x);
+        el.innerHTML = `<div class="wp-head"><div class="fs-tabs" style="border:0;padding:0;background:transparent"><button class="on" data-wweb="flow">Google Flow</button><button data-wweb="gpt">ChatGPT</button><button data-wweb="gem">Gemini</button></div><span class="wp-hint">Promptni bosing (nusxalanadi) → yarating → yuklab oling: rasm belgilangan qahramonga tushadi</span><button class="btn sm ghost" data-wext title="Chrome'da ochiladi; yuklab olingan rasmlar qahramonlarga o'zi tushadi">${icon("ext")} Chrome'da</button><button class="icon-btn" data-wclose>${icon("x")}</button></div>
           <div class="wp-body"><div class="wp-side"><div class="wp-prompts">${P.items.map((x, i) => `<div class="wp-q${i === target ? " on" : ""}${x[F()] ? " done" : ""}" data-wq="${i}"><b>${i + 1}</b><span>${esc(x.name)} · ${x.h} m</span></div>`).join("")}</div></div>
-          <webview src="https://labs.google/fx/tools/flow" partition="persist:flow"></webview></div>`;
+          <webview data-w="flow" src="https://labs.google/fx/tools/flow" partition="persist:ai" allowpopups></webview></div>`;
         document.body.appendChild(el); body.classList.add("with-panel");
-        el.onclick = ev => { if (ev.target.closest("[data-wclose]")) { el.remove(); body.classList.remove("with-panel"); return; } const w = ev.target.closest("[data-wq]"); if (w) { target = +w.dataset.wq; el.querySelectorAll(".wp-q").forEach(z => z.classList.toggle("on", z === w)); copyText(pr(P.items[target])); render(); } };
+        el.onclick = ev => {
+          if (ev.target.closest("[data-wclose]")) { el.remove(); body.classList.remove("with-panel"); turon.flow.stopDownloads?.(); return; }
+          const tb = ev.target.closest("[data-wweb]");
+          if (tb) {
+            web = tb.dataset.wweb; el.querySelectorAll("[data-wweb]").forEach(z => z.classList.toggle("on", z === tb));
+            const wb = el.querySelector(".wp-body"); wb.querySelectorAll("webview").forEach(w => { w.style.display = w.dataset.w === web ? "" : "none"; });
+            if (!wb.querySelector(`webview[data-w="${web}"]`)) wb.insertAdjacentHTML("beforeend", `<webview data-w="${web}" src="${SITES[web]}" partition="persist:ai" allowpopups></webview>`);
+            return;
+          }
+          const ext = ev.target.closest("[data-wext]");
+          if (ext) { (turon.shell.browser || turon.shell.open)(SITES[web]); turon.flow.watchDownloads?.(P.id, "image").then(() => { ext.innerHTML = `<span class="spin"></span> Kuzatilmoqda`; }).catch(er => toast(errorText(er), true)); return; }
+          const w = ev.target.closest("[data-wq]"); if (w) { target = +w.dataset.wq; el.querySelectorAll(".wp-q").forEach(z => z.classList.toggle("on", z === w)); copyText(one(P.items[target])); render(); }
+        };
       }
     };
     return () => { offA(); offB(); document.querySelector(".webpanel")?.remove(); body.classList.remove("with-panel"); };

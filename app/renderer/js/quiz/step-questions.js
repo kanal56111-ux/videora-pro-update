@@ -615,6 +615,7 @@ export function renderQuestions(body, state) {
     paintIcons?.(box);
   }
   function closeSplit() { if (document.querySelector(".flowsplit")) { document.querySelector(".flowsplit").remove(); turon.flow.stopDownloads?.(); } }
+  const SITES = { flow: "https://labs.google/fx/tools/flow", gpt: "https://chatgpt.com/", gem: "https://gemini.google.com/app" };
   async function openSplit() {
     if (!P.questions.length) return toast("Avval savollarni yarating.", true);
     if (turon.platform === "mobile") return mobilePanel("flow");
@@ -626,7 +627,7 @@ export function renderQuestions(body, state) {
     el.innerHTML = `<section class="fs-left"><div class="fs-head"><h3>Rasmlar · ${P.questions.length}</h3><span class="grow"></span>
         <button class="btn sm" data-fsall>${icon("copy")} Hammasini nusxalash</button><button class="icon-btn" data-fsx title="Yopish">${icon("x")}</button></div>
       <div class="fs-list"></div></section>
-      <section class="fs-right"><div class="fs-tabs"><button class="on" data-fsweb="flow">Google Flow</button><button data-fsweb="gpt">ChatGPT</button><span class="grow"></span><button data-fsext title="Chrome'da ochiladi; yuklab olingan rasmlar savollarga o'zi tushadi">${icon("ext")} Chrome'da ochish</button></div>
+      <section class="fs-right"><div class="fs-tabs"><button class="on" data-fsweb="flow">Google Flow</button><button data-fsweb="gpt">ChatGPT</button><button data-fsweb="gem">Gemini</button><span class="grow"></span><button data-fsext title="Chrome'da ochiladi; yuklab olingan rasmlar savollarga o'zi tushadi">${icon("ext")} Chrome'da ochish</button></div>
         <webview data-w="flow" src="https://labs.google/fx/tools/flow" partition="persist:ai" allowpopups></webview></section>`;
     document.body.appendChild(el); paintIcons?.(el); renderSplit();
     el.onclick = e => {
@@ -636,19 +637,19 @@ export function renderQuestions(body, state) {
       if (tb) {
         web = tb.dataset.fsweb; el.querySelectorAll("[data-fsweb]").forEach(b => b.classList.toggle("on", b === tb));
         const right = el.querySelector(".fs-right"); right.querySelectorAll("webview").forEach(w => { w.style.display = w.dataset.w === web ? "" : "none"; });
-        if (!right.querySelector(`webview[data-w="${web}"]`)) right.insertAdjacentHTML("beforeend", `<webview data-w="gpt" src="https://chatgpt.com/" partition="persist:ai" allowpopups></webview>`);
+        if (!right.querySelector(`webview[data-w="${web}"]`)) right.insertAdjacentHTML("beforeend", `<webview data-w="${web}" src="${SITES[web]}" partition="persist:ai" allowpopups></webview>`);
         return;
       }
       // Zaxira: Google dastur ichida kirishni to'ssa — sayt oddiy Chrome'da ochiladi, «Yuklanmalar» papkasidagi yangi rasmlar savollarga tushadi
       const ext = e.target.closest("[data-fsext]");
       if (ext) {
-        const url = web === "gpt" ? "https://chatgpt.com/" : "https://labs.google/fx/tools/flow";
+        const url = SITES[web];
         (turon.shell.browser || turon.shell.open)(url);
         turon.flow.watchDownloads?.(P.id, "image").then(() => { ext.classList.add("on"); ext.innerHTML = `<span class="spin"></span> Yuklanmalar kuzatilmoqda`; }).catch(er => toast(errorText(er), true));
         return;
       }
-      const one = i => (web === "gpt" ? `Draw this image in 16:9 landscape format, no text on the image:\n` : "") + (P.questions[i].imagePrompt || P.questions[i].q);
-      if (e.target.closest("[data-fsall]")) return copyText(web === "gpt" ? `Draw these ${P.questions.length} images one by one (one image per reply, 16:9, no text on the images). After each image wait until I write "next".\n\n` + P.questions.map((q, i) => `${i + 1}. ${q.imagePrompt || q.q}`).join("\n\n") : P.questions.map((q, i) => `${i + 1}. ${q.imagePrompt || q.q}`).join("\n\n"));
+      const one = i => (web !== "flow" ? `Draw this image in 16:9 landscape format, no text on the image:\n` : "") + (P.questions[i].imagePrompt || P.questions[i].q);
+      if (e.target.closest("[data-fsall]")) return copyText(web !== "flow" ? `Draw these ${P.questions.length} images one by one (one image per reply, 16:9, no text on the images). After each image wait until I write "next".\n\n` + P.questions.map((q, i) => `${i + 1}. ${q.imagePrompt || q.q}`).join("\n\n") : P.questions.map((q, i) => `${i + 1}. ${q.imagePrompt || q.q}`).join("\n\n"));
       const c = e.target.closest("[data-fscopy]"); if (c) { target = +c.dataset.fscopy; markTarget(); renderSplit(); return copyText(one(target)); }
       const it = e.target.closest("[data-fsq]"); if (it) { target = +it.dataset.fsq; markTarget(); renderSplit(); }
     };
