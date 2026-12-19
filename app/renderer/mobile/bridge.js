@@ -497,6 +497,8 @@ window.turon = {
     },
     save: async (projectId, name, buffer) => ({ url: await saveMedia(projectId, name, buffer), name }),
     fromUrl: async (projectId, url) => {
+      const du = /^data:(image\/(png|jpe?g|webp|gif));base64,(.+)$/i.exec(url || "");
+      if (du) return turon.media.save(projectId, "rasm." + (/jpe?g/i.test(du[2]) ? "jpg" : du[2].toLowerCase()), unb64(du[3]).buffer);
       if (!/^https?:\/\//i.test(url || "")) throw new Error("Havola noto'g'ri.");
       let bytes, type = "";
       try { const r = await fetch(url); if (!r.ok) throw 0; type = r.headers.get("content-type") || ""; bytes = new Uint8Array(await r.arrayBuffer()); }

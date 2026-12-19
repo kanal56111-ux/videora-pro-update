@@ -1,7 +1,7 @@
 // Ro'yxatdan o'tishsiz bepul AI rasm (Pollinations, Flux modeli) — Google Flow'ning muqobili.
 // Cheklov (xizmatning o'zi): ro'yxatdan o'tmagan foydalanuvchiga har 45 soniyada 1 ta rasm.
 // Shu sabab rasmlar navbat bilan yaratiladi; xizmat "kuting" desa — aytgan vaqtini kutib, qayta uriniladi.
-const GAP = 46;   // soniya — ikki rasm orasidagi kutish
+const GAP = 46;   // soniya — ikki so'rov boshlanishi orasidagi kutish (rasm yaratilish vaqti ham shunga kiradi)
 const sleep = (s, tick, isStopped) => new Promise(ok => {
   let left = Math.ceil(s); tick?.(left);
   const t = setInterval(() => { left--; if (isStopped?.() || left <= 0) { clearInterval(t); ok(); } else tick?.(left); }, 1000);
@@ -13,7 +13,7 @@ export async function runFree({ projectId, jobs, onEach, onStatus, isStopped }) 
     if (isStopped?.()) break;
     const j = jobs[k];
     onStatus?.(`${k + 1}/${jobs.length} · yaratilmoqda…`);
-    let r;
+    let r; const t0 = Date.now();
     try { r = await turon.ai.freeImage({ prompt: j.prompt, ratio: j.ratio, projectId, name: j.name }); }
     catch (er) { fail++; lastErr = String(er?.message || er).replace(/^Error invoking remote method '[^']+': (Error: )?/, ""); tries = 0; continue; }
     if (r?.retry) {   // limit: xizmat aytgan vaqtni kutib, shu rasmni qayta so'raymiz (3 martagacha)
@@ -21,7 +21,7 @@ export async function runFree({ projectId, jobs, onEach, onStatus, isStopped }) 
       await sleep(r.retry + 2, left => onStatus?.(`${k + 1}/${jobs.length} · navbat: ${left} s`), isStopped); k--; continue;
     }
     tries = 0; ok++; onEach?.(j.n, r.url);
-    if (k < jobs.length - 1) await sleep(GAP, left => onStatus?.(`${ok} ta tayyor · keyingisi ${left} s dan keyin`), isStopped);
+    if (k < jobs.length - 1) await sleep(Math.max(1, GAP - (Date.now() - t0) / 1000), left => onStatus?.(`${ok} ta tayyor · keyingisi ${left} s dan keyin`), isStopped);
   }
   return { ok, fail, lastErr };
 }

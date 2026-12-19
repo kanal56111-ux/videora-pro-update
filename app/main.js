@@ -473,7 +473,9 @@ ipcMain.handle("media:fromUrl", async (e, projectId, url) => {
     const dest = await mediaPath(projectId, "rasm." + (/jpe?g/i.test(d[1]) ? "jpg" : d[1].toLowerCase())); await fsp.writeFile(dest, buf); return { url: dataUrl(dest) };
   }
   if (!/^https?:\/\//i.test(url || "")) throw new Error("Havola noto'g'ri.");
-  const r = await net.fetch(url, { headers: { "User-Agent": "Mozilla/5.0 TuronGold" } }).catch(() => null);
+  let r = await net.fetch(url, { headers: { "User-Agent": "Mozilla/5.0 TuronGold" } }).catch(() => null);
+  // Gemini/ChatGPT rasmlari ko'pincha faqat o'sha saytga kirgan hisob bilan ochiladi — AI oynasining sessiyasi bilan qayta urinamiz
+  if (!r || !r.ok || !/^image\//.test(r.headers.get("content-type") || "")) { try { const r2 = await session.fromPartition("persist:ai").fetch(url); if (r2.ok) r = r2; } catch {} }
   if (!r || !r.ok) throw new Error("Rasmni yuklab bo'lmadi.");
   const type = r.headers.get("content-type") || "";
   if (!/^image\//.test(type)) throw new Error("Bu havola rasm emas. Rasmning o'zini nusxalang (Копировать изображение).");

@@ -7,6 +7,7 @@ import { loadBuffer, wavFrom } from "../quiz/audio.js";
 import { loadKit, items as kitItems, musicBuffer } from "../quiz/oldkit.js";
 import { externalAI } from "../extai.js";
 import { runFree } from "../freeimg.js";
+import { openFlowDialog } from "../flow-dialog.js";
 import { LANGS, langName } from "../data.js";
 
 export const EVO_COLORS = ["#c8104a", "#0b3db0", "#c2bd12", "#17b04a", "#c86a00"];
@@ -69,24 +70,66 @@ function card(x, W, H, G, cx, i, s, it, im) {
   x.restore();
 }
 
-// Rasm atrofidagi oq bo'sh joyni qirqish — narsa kartada katta ko'rinadi
+// Rasmning orqa fonini olib tashlash (chetidagi och, bir xil rangli fon — kulrang bo'lsa ham) va narsani qirqib olish.
+// Fon chetidan boshlab "suv to'ldirish" bilan topiladi; mayda dog'lar (masalan, burchakdagi yozuv) ham olib tashlanadi.
 const TRIM = new Map();
-function trimWhite(im) {
+export function trimWhite(im) {
   if (TRIM.has(im.src)) return TRIM.get(im.src);
   let out = im;
   try {
-    const k = Math.min(1, 200 / Math.max(im.width, im.height)), w = Math.max(2, Math.round(im.width * k)), h = Math.max(2, Math.round(im.height * k));
-    const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0, w, h);
-    const d = g.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (d[i + 3] > 20 && (d[i] < 236 || d[i + 1] < 236 || d[i + 2] < 236)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
-    if (x1 > x0 && y1 > y0 && (x1 - x0 < w * 0.94 || y1 - y0 < h * 0.94)) {
-      const pad = 0.04 * Math.max(x1 - x0, y1 - y0), sx = Math.max(0, (x0 - pad) / k), sy = Math.max(0, (y0 - pad) / k), sw = Math.min(im.width - sx, (x1 - x0 + 2 * pad) / k), sh = Math.min(im.height - sy, (y1 - y0 + 2 * pad) / k);
-      const o = document.createElement("canvas"); o.width = Math.round(sw); o.height = Math.round(sh); const og = o.getContext("2d"); og.fillStyle = "#fff"; og.fillRect(0, 0, o.width, o.height); og.drawImage(im, sx, sy, sw, sh, 0, 0, o.width, o.height); out = o;
+    const k = Math.min(1, 900 / Math.max(im.width, im.height)), w = Math.max(2, Math.round(im.width * k)), h = Math.max(2, Math.round(im.height * k)), N = w * h;
+    const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d", { willReadFrequently: true });
+    g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(im, 0, 0, w, h);
+    const id = g.getImageData(0, 0, w, h), d = id.data;
+    // chetdagi rang (o'rtachasi) va uning bir xilligi
+    let sr = 0, sg = 0, sb = 0, n = 0; const edge = [];
+    for (let x = 0; x < w; x++) edge.push(x, (h - 1) * w + x); for (let y = 1; y < h - 1; y++) edge.push(y * w, y * w + w - 1);
+    for (const i of edge) { sr += d[i * 4]; sg += d[i * 4 + 1]; sb += d[i * 4 + 2]; n++; }
+    const br = sr / n, bgc = sg / n, bb = sb / n; let near = 0;
+    for (const i of edge) if (Math.max(Math.abs(d[i * 4] - br), Math.abs(d[i * 4 + 1] - bgc), Math.abs(d[i * 4 + 2] - bb)) < 40) near++;
+    const flood = far => {
+      const m = new Uint8Array(N), q = new Int32Array(N); let qh = 0, qt = 0;
+      const farBg = i => Math.max(Math.abs(d[i * 4] - br), Math.abs(d[i * 4 + 1] - bgc), Math.abs(d[i * 4 + 2] - bb)) > far;
+      for (const i of edge) if (!m[i] && !farBg(i)) { m[i] = 1; q[qt++] = i; }
+      while (qh < qt) {
+        const i = q[qh++], x = i % w, y = (i / w) | 0, r0 = d[i * 4], g0 = d[i * 4 + 1], b0 = d[i * 4 + 2];
+        for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1]) {
+          if (j < 0 || m[j]) continue;
+          if (Math.max(Math.abs(d[j * 4] - r0), Math.abs(d[j * 4 + 1] - g0), Math.abs(d[j * 4 + 2] - b0)) > 6 || farBg(j)) continue;
+          m[j] = 1; q[qt++] = j;
+        }
+      }
+      return m;
+    };
+    let bg;
+    if (Math.min(br, bgc, bb) > 130 && near / n > 0.6) {
+      // ehtiyotkor (faqat fon) va kuchli (soyani ham oladi) variantlar. Kuchlisi narsaning o'zini ham yeb qo'ysa — ehtiyotkori olinadi.
+      const soft = flood(45), hard = flood(110); let fs = 0, fh = 0; for (let i = 0; i < N; i++) { fs += !soft[i]; fh += !hard[i]; }
+      bg = fh >= fs * 0.8 ? hard : soft;
+    } else {   // fon och emas — faqat oq chetlarni qirqamiz
+      bg = new Uint8Array(N); for (let i = 0; i < N; i++) bg[i] = d[i * 4] > 236 && d[i * 4 + 1] > 236 && d[i * 4 + 2] > 236 ? 1 : 0;
     }
-  } catch {}
+    // qolgan bo'laklar: eng kattasining 10% idan kichiklari — fon
+    const lab = new Int32Array(N), sizes = [0], st = new Int32Array(N);
+    for (let s0 = 0; s0 < N; s0++) {
+      if (bg[s0] || lab[s0]) continue; const L = sizes.length; let sp = 0, cnt = 0; st[sp++] = s0; lab[s0] = L;
+      while (sp) { const i = st[--sp]; cnt++; const x = i % w;
+        for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) if (j >= 0 && j < N && !bg[j] && !lab[j]) { lab[j] = L; st[sp++] = j; } }
+      sizes.push(cnt);
+    }
+    const big = Math.max(0, ...sizes); if (!big) { TRIM.set(im.src, im); return im; }
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let i = 0; i < N; i++) {
+      if (!bg[i] && sizes[lab[i]] >= big * 0.1) { const x = i % w, y = (i / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      else { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 255; }
+    }
+    g.putImageData(id, 0, 0);
+    const pad = Math.round(0.04 * Math.max(x1 - x0, y1 - y0)), sx = Math.max(0, x0 - pad), sy = Math.max(0, y0 - pad), sw = Math.min(w - sx, x1 - x0 + 1 + 2 * pad), sh = Math.min(h - sy, y1 - y0 + 1 + 2 * pad);
+    const o = document.createElement("canvas"); o.width = sw; o.height = sh; const og = o.getContext("2d"); og.fillStyle = "#fff"; og.fillRect(0, 0, sw, sh); og.drawImage(c, sx, sy, sw, sh, 0, 0, sw, sh); out = o;
+  } catch (e) { console.warn(e); }
   TRIM.set(im.src, out); return out;
 }
-const imgPrompt = it => it.prompt || `Clean product photo of ${it.name}${it.year ? ` (${it.year})` : ""}, centered, on a plain pure white background, no text`;
+const imgPrompt = it => (it.prompt || `Clean product photo of ${it.name}${it.year ? ` (${it.year})` : ""}, centered`) + ", isolated on a pure white (#FFFFFF) background, no shadow, no reflection, no text, no watermark";
 
 /* ---------- AI ko'rsatmasi ---------- */
 function prompt(P) {
@@ -132,7 +175,7 @@ export function openEvo(view, P, ctx) {
     body.innerHTML = `<div class="clip-grid evo-grid"><div class="clip-stage-wrap"><div class="clip-stage"><canvas id="eCv" width="960" height="540" class="wide"></canvas></div>
         <div class="clip-play"><button class="icon-btn" id="ePlay" ${P.items.length ? "" : "disabled"}>${icon("play")}</button><span id="eTime">00:00 / ${fmt(T(), false)}</span><input type="range" id="eSeek" min="0" max="1000" value="0" style="flex:1"></div>
         <div class="box evo-list"><div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><b>${P.items.length} ta · ${have} rasm</b><span class="grow"></span>
-          ${turon.platform === "mobile" ? "" : `<button class="btn sm gold" id="eDraw">${icon("star")} Rasmlarni chizdirish</button>`}<button class="btn sm" id="eFree">${icon("star")} Bepul rasm</button>
+          ${turon.platform === "mobile" ? `<button class="btn sm gold" id="eMobAI">${icon("star")} Gemini / ChatGPT'da chizdirish</button>` : `<button class="btn sm gold" id="eDraw">${icon("star")} Rasmlarni chizdirish</button><button class="btn sm" id="eAuto">${icon("star")} Flow avtomatik</button>`}<button class="btn sm" id="eFree">${icon("star")} Bepul rasm</button>
           <button class="btn sm" id="eImgs">${icon("camera")} Rasmlarni tanlash</button><button class="btn sm ghost" id="ePr">${icon("check")} Promptlar</button><button class="btn sm ghost" id="eAdd">${icon("plus")} Qo'shish</button></div>
           <div id="eRows">${rows()}</div></div></div>
       <aside class="box stack clip-side">
@@ -187,12 +230,14 @@ export function openEvo(view, P, ctx) {
       const d = tg.closest("[data-del]"); if (d) { P.items.splice(+d.dataset.del, 1); save(); return reload(); }
       if (tg.closest("#ePr")) return copyText(P.items.map((it, i) => `${i + 1}. ${imgPrompt(it)}`).join("\n\n"));
       if (tg.closest("#eDraw")) return openSplit();
+      if (tg.closest("#eAuto")) return autoFlow();
+      if (tg.closest("#eMobAI")) return mobileAI();
       if (tg.closest("#eFree")) return freeImgs();
       const im = tg.closest("[data-img]"); if (im) { const [f] = await turon.media.import(P.id, "image", false); if (f) await setImg(+im.dataset.img, f.url); return; }
       const ps = tg.closest("[data-paste]"); if (ps) { for (const it of await navigator.clipboard.read()) { const ty = it.types.find(x => x.startsWith("image/")); if (ty) { const r = await turon.media.save(P.id, "rasm.png", await (await it.getType(ty)).arrayBuffer()); return setImg(+ps.dataset.paste, r.url); } } return toast("Buferda rasm yo'q", true); }
       if (tg.closest("#eImgs")) {   // bir nechta rasm: fayl nomidagi raqam bo'yicha (1.png, 2.png…), bo'lmasa tanlash tartibida — bo'sh joylarga
         const fs = await turon.media.import(P.id, "image", true); if (!fs?.length) return;
-        const num = f => +(String(f.name).match(/(\d+)/)?.[1] || 0), byNum = fs.every(f => num(f) > 0);
+        const num = f => +(String(f.name).replace(/\.[a-z0-9]+$/i, "").match(/^\D{0,12}(\d{1,3})\D*$/)?.[1] || 0), nums = fs.map(num), byNum = nums.every(n => n >= 1 && n <= P.items.length) && new Set(nums).size === nums.length;
         let k = 0; [...fs].sort((a, b) => byNum ? num(a) - num(b) : 0).forEach(f => { const i = byNum ? num(f) - 1 : P.items.findIndex((x, j) => j >= k && !x.image); if (i >= 0 && i < P.items.length) { P.items[i].image = f.url; k = i + 1; } });
         save(); return reload();
       }
@@ -208,6 +253,40 @@ export function openEvo(view, P, ctx) {
     let i = target >= 0 && !P.items[target]?.image ? target : nextEmpty(); if (i < 0) i = target >= 0 ? target : 0; if (!P.items[i]) return;
     P.items[i].image = url; save(); toast(`Rasm ${i + 1}-kartaga qo'yildi`); target = nextEmpty(); await reload(); renderSplit();
   }
+  // Rasmni sudrab tashlash (Gemini/ChatGPT/Flow oynasidan yoki papkadan) va Ctrl+V — kartaga
+  const viaWebview = async src => {   // blob: yoki hisobsiz ochilmaydigan rasm — ko'rinib turgan AI oynasining o'zi o'qib beradi
+    const wv = [...document.querySelectorAll(".flowsplit.evo webview")].find(w => w.style.display !== "none"); if (!wv?.executeJavaScript) return null;
+    return wv.executeJavaScript(`fetch(${JSON.stringify(src)}).then(r=>r.blob()).then(b=>new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(f.result);f.readAsDataURL(b)})).catch(()=>null)`).catch(() => null);
+  };
+  async function urlToMedia(src) {
+    if (/^(https?:|data:image\/)/i.test(src)) { try { return (await turon.media.fromUrl(P.id, src)).url; } catch (er) { if (/^data:/i.test(src)) throw er; } }
+    const du = await viaWebview(src); if (du && /^data:image\//.test(du)) return (await turon.media.fromUrl(P.id, du)).url;
+    throw new Error("Rasmni olib bo'lmadi. Rasmni yuklab oling yoki «Rasmdan nusxa olish» qilib Ctrl+V bosing.");
+  }
+  async function imageFromTransfer(dt) {
+    const f = [...(dt.files || [])].find(x => /^image\//.test(x.type));
+    if (f) return (await turon.media.save(P.id, f.name || "rasm.png", await f.arrayBuffer())).url;
+    const html = dt.getData?.("text/html") || "", m = /<img[^>]+src="([^"]+)"/i.exec(html);
+    const src = (m && m[1].replace(/&amp;/g, "&")) || (dt.getData?.("text/uri-list") || "").split("\n").find(l => l && !l.startsWith("#")) || dt.getData?.("text/plain") || "";
+    if (!src.trim()) throw new Error("Bu yerga rasm tashlang.");
+    return urlToMedia(src.trim());
+  }
+  async function dropTo(i, dt) {
+    try { toast("Rasm olinmoqda…"); const url = await imageFromTransfer(dt); P.items[i].image = url; save(); toast(`Rasm ${i + 1}-kartaga qo'yildi`); target = nextEmpty(); await reload(); renderSplit(); }
+    catch (er) { toast(errorText(er), true); }
+  }
+  const dragOn = (root, sel) => {
+    root.addEventListener("dragover", e => { const it = e.target.closest(sel); if (!it) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; root.querySelectorAll(".drop").forEach(z => z !== it && z.classList.remove("drop")); it.classList.add("drop"); });
+    root.addEventListener("dragleave", e => { const it = e.target.closest(sel); if (it && !it.contains(e.relatedTarget)) it.classList.remove("drop"); });
+    root.addEventListener("drop", e => { const it = e.target.closest(sel); if (!it) return; e.preventDefault(); it.classList.remove("drop"); dropTo(+(it.dataset.fsq ?? it.dataset.i), e.dataTransfer); });
+  };
+  dragOn(body, ".evo-row");
+  const onPaste = async e => {
+    if (!document.querySelector(".flowsplit.evo") || e.target.closest?.("input,textarea")) return;
+    const f = [...(e.clipboardData?.files || [])].find(x => /^image\//.test(x.type)); if (!f && !e.clipboardData?.getData("text/html")) return;
+    e.preventDefault(); const i = target >= 0 ? target : Math.max(0, nextEmpty()); target = i; dropTo(i, e.clipboardData);
+  };
+  document.addEventListener("paste", onPaste);
   const offImg = turon.flow?.onImage ? turon.flow.onImage(({ url }) => { if (document.querySelector(".flowsplit.evo")) place(url); }) : () => {};
   const offUrl = turon.flow?.onImageUrl ? turon.flow.onImageUrl(async ({ url, fallback }) => {
     if (!document.querySelector(".flowsplit.evo")) return;
@@ -227,12 +306,12 @@ export function openEvo(view, P, ctx) {
     target = nextEmpty(); if (target < 0) target = 0;
     let web = "flow";
     const el = document.createElement("div"); el.className = "flowsplit evo";
-    el.innerHTML = `<section class="fs-left"><div class="fs-head"><h3>Rasmlar · ${P.items.length}</h3><span class="grow"></span>
-        <button class="btn sm" data-fsall>${icon("copy")} Hammasini nusxalash</button><button class="icon-btn" data-fsx title="Yopish">×</button></div>
+    el.innerHTML = `<section class="fs-left"><div class="fs-head"><h3>Rasmlar · ${P.items.length}</h3><span class="faint" style="font-size:12px">Rasmni kartaga sudrang yoki Ctrl+V</span><span class="grow"></span>
+        <button class="btn sm gold" data-fsauto title="Dastur Flow'ga promptlarni birma-bir o'zi yuboradi va rasmlarni kartalarga qo'yadi">${icon("star")} Flow avtomatik</button><button class="btn sm" data-fsall style="display:none">${icon("copy")} Hammasini nusxalash</button><button class="icon-btn" data-fsx title="Yopish">×</button></div>
       <div class="fs-list"></div></section>
       <section class="fs-right"><div class="fs-tabs"><button class="on" data-fsweb="flow">Google Flow</button><button data-fsweb="gpt">ChatGPT</button><button data-fsweb="gem">Gemini</button><span class="grow"></span><button data-fsext title="Chrome'da ochiladi; yuklab olingan rasmlar kartalarga o'zi tushadi">${icon("ext")} Chrome'da ochish</button></div>
         <webview data-w="flow" src="https://labs.google/fx/tools/flow" partition="persist:ai" allowpopups></webview></section>`;
-    document.body.appendChild(el); renderSplit();
+    document.body.appendChild(el); renderSplit(); dragOn(el.querySelector(".fs-list"), ".fs-it");
     const chat = () => web !== "flow";
     const one = i => (chat() ? (web === "gem" ? "Generate an image (square 1:1, no text on the image): " : "Draw this image in square 1:1 format, no text on the image:\n") : "") + imgPrompt(P.items[i]);
     el.onclick = e => {
@@ -240,6 +319,7 @@ export function openEvo(view, P, ctx) {
       const tb = e.target.closest("[data-fsweb]");
       if (tb) {
         web = tb.dataset.fsweb; el.querySelectorAll("[data-fsweb]").forEach(b => b.classList.toggle("on", b === tb));
+        el.querySelector("[data-fsall]").style.display = web === "flow" ? "none" : "";   // Flow bir so'rovda bitta prompt oladi — ro'yxat bermaymiz
         const right = el.querySelector(".fs-right"); right.querySelectorAll("webview").forEach(w => { w.style.display = w.dataset.w === web ? "" : "none"; });
         if (!right.querySelector(`webview[data-w="${web}"]`)) right.insertAdjacentHTML("beforeend", `<webview data-w="${web}" src="${SITES[web]}" partition="persist:ai" allowpopups></webview>`);
         return;
@@ -250,10 +330,30 @@ export function openEvo(view, P, ctx) {
         turon.flow.watchDownloads?.(P.id, "image").then(() => { ext.classList.add("on"); ext.innerHTML = `<span class="spin"></span> Yuklanmalar kuzatilmoqda`; }).catch(er => toast(errorText(er), true));
         return;
       }
+      if (e.target.closest("[data-fsauto]")) { closeSplit(); return autoFlow(); }
       if (e.target.closest("[data-fsall]")) return copyText(chat() ? `Draw these ${P.items.length} images one by one (one image per reply, square 1:1, no text on the images). After each image wait until I write "next".\n\n` + P.items.map((it, i) => `${i + 1}. ${imgPrompt(it)}`).join("\n\n") : P.items.map((it, i) => `${i + 1}. ${imgPrompt(it)}`).join("\n\n"));
       const c = e.target.closest("[data-fscopy]"); if (c) { target = +c.dataset.fscopy; renderSplit(); return copyText(one(target)); }
       const it = e.target.closest("[data-fsq]"); if (it) { target = +it.dataset.fsq; renderSplit(); }
     };
+  }
+  // Flow avtomatik — Stickman/Quiz'dagi Flow oynasi: promptlar birma-bir yuboriladi, tayyor rasm o'z kartasiga tushadi
+  function autoFlow() {
+    if (!P.items.length) return toast("Avval ro'yxatni yarating.", true);
+    openFlowDialog({ project: { id: P.id, name: P.name, topic: "evo", aspect: "9:16" }, save: () => save(),
+      allLines: () => P.items.map((it, i) => ({ idx: i, ln: { id: "e" + (i + 1), get prompt() { return imgPrompt(it); }, get text() { return it.name || ""; }, get image() { return it.image || null; } } })),
+      onUpdateFrame: async (idx, url) => { if (P.items[idx]) { P.items[idx].image = url; save(); await reload(); } } });
+  }
+  // Telefon: AI ilovasi/sayti brauzerda ochiladi. Rasmi yo'q kartalarning promptlari bitta ro'yxat qilib nusxalanadi.
+  // Rasmlar galereyaga saqlanadi, keyin «Rasmlarni tanlash» bilan tartib bo'yicha bo'sh kartalarga tushadi.
+  async function mobileAI() {
+    const left = P.items.map((it, i) => ({ it, i })).filter(x => !x.it.image && x.it.name);
+    if (!left.length) return toast(P.items.length ? "Hamma kartalarda rasm bor." : "Avval ro'yxatni yarating.");
+    const list = left.map((x, k) => `${k + 1}. ${imgPrompt(x.it)}`).join("\n\n");
+    const v = await modal(`<h3>Rasmlarni chizdirish</h3><p class="muted">${left.length} ta rasm uchun ko'rsatma nusxalanadi va AI ochiladi. U rasmlarni birma-bir chizadi — har birini galereyaga saqlang. Keyin shu yerda «Rasmlarni tanlash»ni bosib, hammasini tartib bilan belgilang: bo'sh kartalarga ketma-ket tushadi.</p>`,
+      [{ v: "cancel", l: t("Yopish"), cls: "ghost" }, { v: "gpt", l: "ChatGPT" }, { v: "gem", l: "Gemini", cls: "gold" }]);
+    if (v !== "gem" && v !== "gpt") return;
+    await copyText(`Draw these ${left.length} images one by one (one image per reply, square 1:1, no text on the images). After each image wait until I write "next".\n\n` + list);
+    turon.shell.open(v === "gem" ? "https://gemini.google.com/app" : "https://chatgpt.com/");
   }
   // Bepul rasm (ro'yxatsiz): rasmi yo'q kartalar uchun navbat bilan
   let freeRun = null;
@@ -290,5 +390,5 @@ export function openEvo(view, P, ctx) {
   }
   loadKit().then(() => { if (P.music.kind === "kit" && !P.music.id) { const ms = kitItems("music"), first = ms.find(x => x.id === "file-4") || ms[0]; if (first) { P.music.id = first.id; save(); } } return reload(); })
     .catch(er => { body.innerHTML = `<div class="empty-state box"><h3>${esc(errorText(er))}</h3></div>`; });
-  return () => { alive = false; cancelAnimationFrame(raf); stop(); closeSplit(); offImg(); offUrl(); if (freeRun) freeRun.stop = true; try { ac?.close(); } catch {} };
+  return () => { alive = false; cancelAnimationFrame(raf); stop(); closeSplit(); offImg(); offUrl(); document.removeEventListener("paste", onPaste); if (freeRun) freeRun.stop = true; try { ac?.close(); } catch {} };
 }
