@@ -8,7 +8,7 @@ import { newMonsterProject, newComparisonProject, newSizeShortsProject, openMons
 import { newMontajProject, openMontaj } from "./montaj/flow.js";
 import { newClipProject, openClip } from "./clip/flow.js";
 import { newTilesProject, openTiles } from "./tiles/flow.js";
-import { newEvoProject, openEvo } from "./evo/flow.js";
+import { newEvoProject, newHowManyProject, openEvo } from "./evo/flow.js";
 import { newVsProject, openVs } from "./vs/flow.js";
 import { loadKit } from "./quiz/oldkit.js";
 import { analyticsPage, uploadPage, lessonsPage } from "./youtube.js";
@@ -74,8 +74,9 @@ const FORMATS = {
     { id: "comparison", name: "Comparison", img: "long-comparison", go: ["topics", "comparison"] },
     { id: "monster", name: "Monster", img: "long-monster", go: ["topic", "monster", "creatures"], wide: true },
     { id: "stories", name: "Hikoyalar", img: "long-stories", go: ["topics", "stories"], wide: true },
-    { id: "evo", name: "Comparison · Evolyutsiya", img: "long-evo", go: ["new", "evo"], wide: true },
-    { id: "vs", name: "Tiles Hop VS", img: "long-vs", go: ["new", "vs"], wide: true }
+    { id: "evo", name: "Evolyutsiya", img: "long-evo-c", go: ["new", "evo"] },
+    { id: "howmany", name: "How Many", img: "long-howmany", go: ["new", "howmany"] },
+    { id: "vs", name: "Tiles Hop VS", img: "long-vs-c", go: ["new", "vs"] }
   ] },
   shorts: { title: "Shorts videolar", ratio: "9:16", size: "9:16 · 1080 × 1920", ic: "phone", items: [
     { id: "quiz", name: "Quiz", img: "sh-quiz", go: ["topics", "quiz"] },
@@ -119,8 +120,8 @@ function formatPage(kind = "long") {
 }
 async function newProject(kind) {
   try {
-    const p = kind === "clip" ? newClipProject() : kind === "tiles" ? newTilesProject() : kind === "evo" ? newEvoProject() : kind === "vs" ? newVsProject() : null; if (!p) return;
-    if (!["evo", "vs"].includes(kind)) p.settings.lang = app.settings.lastLang || "uz";
+    const p = kind === "clip" ? newClipProject() : kind === "tiles" ? newTilesProject() : kind === "evo" ? newEvoProject() : kind === "howmany" ? newHowManyProject() : kind === "vs" ? newVsProject() : null; if (!p) return;
+    if (!["evo", "vs", "howmany"].includes(kind)) p.settings.lang = app.settings.lastLang || "uz";
     await turon.projects.save(p); openProject(p.id, p);
   } catch (e) { toast(errorText(e), true); }
 }
@@ -244,7 +245,7 @@ async function renderProjectCards(box, limit) {
   box.innerHTML = list.map(p => {
     const x = topicOf(p.template, p.topic);
     return `<div class="proj${sel ? " selecting" : ""}${sel?.has(p.id) ? " picked" : ""}" data-pid="${p.id}">${sel ? `<span class="proj-check">${sel.has(p.id) ? icon("check") : ""}</span>` : ""}<button class="proj-cover" data-open="${p.id}" style="background-image:url('${p.cover || cover(x?.cover || "template-quiz")}')"></button>
-      <div class="proj-body"><div><b>${esc(p.name)}</b><small>${esc(x?.name || (p.template === "ready" ? "Tayyor loyiha" : p.template === "custom" ? "Mening shablonim" : p.template === "montaj" ? "Tayyor montaj" : p.template === "clip" ? "Shorts qirqish" : p.template === "tiles" ? "Tiles Hop" : p.template === "vs" ? "Tiles Hop VS" : p.topic === "evo" ? "Evolyutsiya" : p.template === "comparison" ? "Comparison" : ""))} · ${STEP[p.step] || ""} · ${ago(p.updated)}</small></div>
+      <div class="proj-body"><div><b>${esc(p.name)}</b><small>${esc(x?.name || (p.template === "ready" ? "Tayyor loyiha" : p.template === "custom" ? "Mening shablonim" : p.template === "montaj" ? "Tayyor montaj" : p.template === "clip" ? "Shorts qirqish" : p.template === "tiles" ? "Tiles Hop" : p.template === "vs" ? "Tiles Hop VS" : p.topic === "evo" ? "Evolyutsiya" : p.topic === "howmany" ? "How Many" : p.template === "comparison" ? "Comparison" : ""))} · ${STEP[p.step] || ""} · ${ago(p.updated)}</small></div>
       <button class="icon-btn sm" data-del="${p.id}" title="${t("O'chirish")}">${icon("trash")}</button></div></div>`;
   }).join("");
   box.onclick = async e => {
