@@ -205,6 +205,7 @@ export function sceneAt(plan, t) { const sc = plan.scenes[sceneIndex(plan, t)]; 
 
 /* ---------------- resurslar ---------------- */
 const once = (el, ev) => new Promise((ok, bad) => { el.addEventListener(ev, ok, { once: true }); el.addEventListener("error", () => bad(new Error("Yuklanmadi")), { once: true }); });
+const within = (p, ms) => Promise.race([p, new Promise((_, bad) => setTimeout(() => bad(new Error("Vaqt tugadi")), ms))]);
 class LiveClip {
   constructor(id, res) {
     this.id = id; this.info = liveOf(id); this.res = res; this.frames = null; this.fps = 24;
@@ -218,14 +219,28 @@ class LiveClip {
     if (this.frames) return this.frames[Math.floor(Math.max(0, local) * this.fps) % this.frames.length];
     return this.video.readyState >= 2 ? this.video : null;
   }
+  // Personaj videosidan kadrlarni olish. Har bir kutishga muddat bor: video yuklanmasa yoki kadrga o'tmasa
+  // eksport to'xtab qolmaydi — olingan kadrlar, ular ham bo'lmasa personajning tayyor rasmi (.webp) ishlatiladi.
   extract() {
     if (!this._p) this._p = (async () => {
+      const n = this.info?.n || 96, frames = [];
       const v = document.createElement("video");
       Object.assign(v, { muted: true, playsInline: true, preload: "auto", src: A + "live/" + this.id + ".webm" });
-      await once(v, "loadeddata");
-      const n = this.info?.n || 96, dur = v.duration || 4, frames = [];
-      for (let i = 0; i < n; i++) { v.currentTime = Math.min(dur - 0.001, (i + 0.5) * dur / n); await once(v, "seeked"); frames.push(await createImageBitmap(v)); }
-      this.fps = n / dur; this.frames = frames; this.res.changed();
+      try {
+        await within(once(v, "loadeddata"), 15000);
+        const dur = isFinite(v.duration) && v.duration > 0 ? v.duration : n / 24;
+        for (let i = 0; i < n; i++) {
+          v.currentTime = Math.min(dur - 0.001, (i + 0.5) * dur / n);
+          await within(once(v, "seeked"), 4000);
+          frames.push(await createImageBitmap(v));
+        }
+      } catch (e) { console.warn("Personaj kadrlari olinmadi:", this.id, e?.message); }
+      finally { try { v.removeAttribute("src"); v.load(); } catch {} }
+      let list = frames.length >= Math.min(8, n) ? frames : null;
+      if (!list) {   // zaxira: personajning tayyor rasmi
+        try { const im = new Image(); im.src = A + "live/" + this.id + ".webp"; await within(im.decode(), 8000); list = [await createImageBitmap(im)]; } catch {}
+      }
+      if (list) { this.fps = list.length > 1 ? n / (isFinite(v.duration) && v.duration > 0 ? v.duration : n / 24) : 24; this.frames = list; this.res.changed(); }
     })();
     return this._p;
   }
@@ -247,7 +262,11 @@ export class Resources {
     await Promise.all([topicCover(P), ...P.questions.map(q => q.image)].map(u => this.waitImg(u)));
     if (P.look.font) await loadFont(P.look.font);
     await kitWait([P.look.timer, P.look.clock]);
-    if (P.look.charKind === "live") { onStep?.("Personajlar tayyorlanmoqda…"); await Promise.all(liveIdsUsed(P).map(id => this.clip(id).extract())); }
+    if (P.look.charKind === "live") {
+      const ids = liveIdsUsed(P); let k = 0;
+      onStep?.(`Personajlar tayyorlanmoqda… 0/${ids.length}`);
+      for (const id of ids) { await this.clip(id).extract().catch(() => {}); onStep?.(`Personajlar tayyorlanmoqda… ${++k}/${ids.length}`); }
+    }
   }
 }
 const topicCover = P => { const t = topicOf(P.template, P.topic); return t ? cover(t.cover) : null; };
