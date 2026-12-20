@@ -74,16 +74,17 @@ const FORMATS = {
     { id: "comparison", name: "Comparison", img: "long-comparison", go: ["topics", "comparison"] },
     { id: "monster", name: "Monster", img: "long-monster", go: ["topic", "monster", "creatures"], wide: true },
     { id: "stories", name: "Hikoyalar", img: "long-stories", go: ["topics", "stories"], wide: true },
-    { id: "evo", name: "Evolyutsiya", img: "long-evo-c", go: ["new", "evo"] },
-    { id: "howmany", name: "How Many", img: "long-howmany", go: ["new", "howmany"] },
-    { id: "vs", name: "Tiles Hop VS", img: "long-vs-c", go: ["new", "vs"] },
-    { id: "st-landmark", name: "Mashhur joylar", img: "long-cmp-landmark", go: ["new", "st-landmark"] },
-    { id: "st-lang", name: "Tillar va davlatlar", img: "long-cmp-lang", go: ["new", "st-lang"] },
-    { id: "st-games", name: "Mobil o'yinlar", img: "long-cmp-games", go: ["new", "st-games"] },
-    { id: "st-timeline", name: "Yillar bo'yicha", img: "long-cmp-timeline", go: ["new", "st-timeline"] },
-    { id: "st-death", name: "Vaqt o'tishi bilan", img: "long-cmp-death", go: ["new", "st-death"] },
-    { id: "st-animals", name: "Bo'y taqqoslash", img: "long-cmp-animals", go: ["new", "st-animals"] },
-    { id: "st-growth", name: "Har kuni o'zgarish", img: "long-cmp-growth", go: ["new", "st-growth"] }
+    { id: "evogrp", name: "Evolyutsiya", img: "long-evo", demo: "evo", wide: true, sub: [
+      { id: "evo", name: "Evolyutsiya", img: "long-evo-c", go: ["new", "evo"] },
+      { id: "howmany", name: "How Many", img: "long-howmany", go: ["new", "howmany"] },
+      { id: "st-landmark", name: "Mashhur joylar", img: "long-cmp-landmark", go: ["new", "st-landmark"] },
+      { id: "st-lang", name: "Tillar va davlatlar", img: "long-cmp-lang", go: ["new", "st-lang"] },
+      { id: "st-games", name: "Mobil o'yinlar", img: "long-cmp-games", go: ["new", "st-games"] },
+      { id: "st-timeline", name: "Yillar bo'yicha", img: "long-cmp-timeline", go: ["new", "st-timeline"] },
+      { id: "st-death", name: "Vaqt o'tishi bilan", img: "long-cmp-death", go: ["new", "st-death"] },
+      { id: "st-animals", name: "Bo'y taqqoslash", img: "long-cmp-animals", go: ["new", "st-animals"] },
+      { id: "st-growth", name: "Har kuni o'zgarish", img: "long-cmp-growth", go: ["new", "st-growth"] }] },
+    { id: "vs", name: "Tiles Hop VS", img: "long-vs", go: ["new", "vs"], wide: true }
   ] },
   shorts: { title: "Shorts videolar", ratio: "9:16", size: "9:16 · 1080 × 1920", ic: "phone", items: [
     { id: "quiz", name: "Quiz", img: "sh-quiz", go: ["topics", "quiz"] },
@@ -98,29 +99,32 @@ const FORMATS = {
   ], feat: { name: "Futbol", img: "sh-football", tpl: "quiz", topic: "football" } }
 };
 function favs() { return new Set(app.settings.favFormats || []); }
-function formatPage(kind = "long") {
-  const F = FORMATS[kind] || FORMATS.long, fv = favs();
+function formatPage(kind = "long", group = null) {
+  const F0 = FORMATS[kind] || FORMATS.long, fv = favs(), G = group && F0.items.find(i => i.id === group && i.sub);
+  const F = G ? { ...F0, title: G.name, items: G.sub, feat: null } : F0;   // guruh (masalan, Evolyutsiya) ichidagi yo'nalishlar
   app.fmt = F.ratio; app.fmtKind = kind;
   const card = x => `<div class="nf-card${x.wide ? " wide" : ""}" data-nf="${x.id}">
       <button class="nf-art" data-open="${x.id}"><img src="${UI(x.img)}" alt="">${x.soon || x.beta ? `<span class="soon">${x.soon ? t("Tez orada") : "Sinov"}</span>` : ""}</button>
       <button class="nf-star${fv.has(kind + ":" + x.id) ? " on" : ""}" data-star="${x.id}" title="Sevimli">${icon("star")}</button>
       <div class="nf-foot"><b>${esc(x.name)}</b><button class="nf-demo" data-demo="${x.id}">${icon("play")} Namuna</button></div></div>`;
   view.innerHTML = `<div class="page pro ${kind}">
-    <div class="pro-head"><button class="back-sq" data-go="home">${icon("arrowL")}</button><span class="vbar"></span><h1>${F.title}</h1><span class="chip big">${icon(F.ic)} ${F.size}</span></div>
+    <div class="pro-head"><button class="back-sq" ${G ? "data-grpback" : 'data-go="home"'}>${icon("arrowL")}</button><span class="vbar"></span><h1>${F.title}</h1><span class="chip big">${icon(F.ic)} ${F.size}</span></div>
     <div class="nf-wrap"><div class="nf-grid ${kind}">${F.items.map(card).join("")}</div>
       ${F.feat ? `<div class="nf-feat"><button class="nf-feat-art" data-feat="1"><img src="${UI(F.feat.img)}" alt=""></button><b>${esc(F.feat.name)}</b><button class="btn gold" data-feat="1">${icon("plus")} Loyiha yaratish</button></div>` : ""}</div>
   </div>`;
   const open = id => {
     const x = F.items.find(i => i.id === id); if (!x) return;
     if (x.soon) return toast("Bu yo'nalish keyingi bosqichda qo'shiladi.");
+    if (x.sub) { app.cleanup?.(); return formatPage(kind, x.id); }
     if (x.go[0] === "topics") navigate("topics", x.go[1]);
     else if (x.go[0] === "new") newProject(x.go[1]);
     else startTopic(x.go[1], x.go[2]);
   };
   view.onclick = async e => {
     const st = e.target.closest("[data-star]"), dm = e.target.closest("[data-demo]"), op = e.target.closest("[data-open]"), ft = e.target.closest("[data-feat]");
+    if (e.target.closest("[data-grpback]")) { app.cleanup?.(); return formatPage(kind); }
     if (st) { const k = kind + ":" + st.dataset.star, s = favs(); s.has(k) ? s.delete(k) : s.add(k); st.classList.toggle("on", s.has(k)); try { app.settings = await turon.settings.set({ favFormats: [...s] }); } catch {} return; }
-    if (dm) { const x = F.items.find(i => i.id === dm.dataset.demo); return demoBox(x, kind, () => open(x.id)); }
+    if (dm) { const x = F.items.find(i => i.id === dm.dataset.demo); return demoBox(x.demo ? { ...x, id: x.demo } : x, kind, () => open(x.id)); }
     if (op) return open(op.dataset.open);
     if (ft && F.feat) return startTopic(F.feat.tpl, F.feat.topic);
   };
