@@ -71,7 +71,7 @@ function sync(P, imgs, pops = [], extra = {}) {
   if (mw.MN9) Object.assign(mw.MN9, m9(P));
   MN.bgImg = extra.bg || null;
   // Size Shorts (kartochka) rejimi
-  MN.mode = P.mode === "cards" ? "cards" : ""; MN.ctitle = P.look.ctitle || P.name; MN.csub = P.look.csub ?? "Size comparison"; MN.ctOn = P.look.titleOn !== false; MN._cbg = null;
+  MN.sfxVol = (P.look.sfxVol ?? 100) / 100; MN.mode = P.mode === "cards" ? "cards" : ""; MN.ctitle = P.look.ctitle || P.name; MN.csub = P.look.csub ?? "Size comparison"; MN.ctOn = P.look.titleOn !== false; MN._cbg = null;
   if (MN.mode === "cards" && mw.MN9) Object.assign(mw.MN9, { hook: false, key: false });
   if (P.look.music === "own" && extra.mus && mw.MNX) { if (mw.MNX.file !== extra.mus) { mw.MNX.file = extra.mus; mw.MNX.buf = null; } MN.music = "mn-own"; }
   else if (P.look.music === "own") MN.music = "none";
@@ -252,7 +252,7 @@ Return only JSON: {"title":"...","items":[{"name":"...","name_en":"...","height_
         ${mode === "real" ? `<div class="box row wrap" style="max-width:1200px;margin:0 auto 10px;gap:8px;align-items:center"><b>Haqiqiy rasm ekranda necha soniya tursin</b><div class="seg" id="iPop">${[0, 2, 3, 4, 5, 6, 8, 10].map(v => `<button data-v="${v}" class="${(P.settings.pop || 0) === v ? "on" : ""}">${v ? v + " s" : "Avvalgidek"}</button>`).join("")}</div><span class="faint">Uzaytirilsa, video ham shuncha uzayadi.</span></div>` : ""}
         <div class="err-msg" id="iErr"></div>
         <div class="frame-grid">${P.items.map((x, i) => { const u = x[f]; return `<div class="fcard${i === target ? " target" : ""}" data-mi="${i}"><div class="fimg${mode === "sil" ? " sil" : ""}">${u ? (isVid(u) ? `<video src="${esc(u)}" muted preload="metadata"></video>` : `<img src="${esc(u)}" alt="">`) : `<span>${i + 1}</span>`}</div>
-          <div class="fmeta"><b>${i + 1}. ${esc(x.name)}</b> · ${x.h} m</div><div class="row"><button class="btn xs" data-mcp="${i}">${icon("copy")} Prompt</button><button class="btn xs" data-mpaste="${i}">${icon("paste")} ${t("Qo'yish")}</button>${u ? `<button class="btn xs" data-mrm="${i}">${icon("x")}</button>` : ""}</div></div>`; }).join("")}</div></div>${foot("list", "settings", "Sozlamalarga o'tish")}`;
+          <div class="fmeta"><b>${i + 1}. ${esc(x.name)}</b> · ${x.h} m</div><div class="row"><button class="btn xs" data-mcp="${i}">${icon("copy")} Prompt</button><button class="btn xs" data-mpaste="${i}">${icon("paste")} ${t("Qo'yish")}</button>${u ? `<button class="btn xs" data-mrm="${i}" title="Rasmni olib tashlash">${icon("x")}</button>` : ""}<button class="btn xs ghost" data-mdelit="${i}" title="Katakni o'chirish">${icon("trash")}</button></div></div>`; }).join("")}</div></div>${foot("list", "settings", "Sozlamalarga o'tish")}`;
       body.querySelectorAll("[data-go2]").forEach(b => { b.onclick = () => go(b.dataset.go2); });
       paintIcons(body);
       renderFlowRunLine(body.querySelector(".qpage"), { project: flowProject(), onOpen: openAutoFlow });
@@ -305,10 +305,13 @@ Return only JSON: {"title":"...","items":[{"name":"...","name_en":"...","height_
     body.onclick = async e => {
       const tg = e.target;
       const md = tg.closest("#iMode button"); if (md) { mode = md.dataset.v; P.imgMode = mode; save(); target = P.items.findIndex(x => !x[F()]); document.querySelector(".webpanel")?.remove(); body.classList.remove("with-panel"); return render(); }
-      const pp = tg.closest("#iPop button"); if (pp) { P.settings.pop = +pp.dataset.v; save(); $$("#iPop button").forEach(b => b.classList.toggle("on", b === pp)); return; }
+      const pp = tg.closest("#iPop button"); if (pp) { P.settings.pop = +pp.dataset.v; if (P.mode === "cards" && +pp.dataset.v > 0) P.settings.per = +pp.dataset.v; save(); $$("#iPop button").forEach(b => b.classList.toggle("on", b === pp)); return; }
       const c = tg.closest("[data-mi]"); if (c && !tg.closest("button")) { target = +c.dataset.mi; render(); }
       const cp = tg.closest("[data-mcp]"); if (cp) copyText(pr(P.items[+cp.dataset.mcp]));
       const rm = tg.closest("[data-mrm]"); if (rm) { P.items[+rm.dataset.mrm][F()] = null; save(); render(); }
+      const di = tg.closest("[data-mdelit]"); if (di) { const i = +di.dataset.mdelit, it = P.items[i];   // ortiqcha katakni (qahramonni) ro'yxatdan o'chirish
+        if (await modal(`<h3>${esc((i + 1) + ". " + (it?.name || ""))} o'chirilsinmi?</h3>`, [{ v: "no", l: t("Bekor qilish"), cls: "ghost" }, { v: "yes", l: "O'chirish", cls: "danger" }]) !== "yes") return;
+        P.items.splice(i, 1); save(); render(); return; }
       if (tg.closest("#iCopy")) {
         const blocks = []; for (let i = 0; i < P.items.length; i += 20) blocks.push(P.items.slice(i, i + 20).map((x, k) => `${i + k + 1}. ${pr(x)}`).join("\n\n"));
         if (blocks.length === 1) copyText(blocks[0]);
@@ -387,7 +390,7 @@ Return only JSON: {"title":"...","items":[{"name":"...","name_en":"...","height_
       if (!alive) return;
       const L = P.look, M9 = m9(P), musics = kitItems("music"), per = +P.settings.per || (CARDS ? 3.4 : 6);
       body.innerHTML = `<div class="qpage"><div class="mset">
-        <div class="mset-c"><label>Personaj uchun vaqt <b id="sPerV">${per} s</b></label><input type="range" id="sPer" min="${CARDS ? 2.4 : 4}" max="${CARDS ? 6 : 10}" step="${CARDS ? 0.2 : 0.5}" value="${per}"></div>
+        <div class="mset-c"><label>Personaj uchun vaqt <b id="sPerV">${per} s</b></label><input type="range" id="sPer" min="${CARDS ? 1.5 : 4}" max="${CARDS ? 10 : 10}" step="${CARDS ? 0.1 : 0.5}" value="${per}"></div>
         <div class="mset-c"><label>Kanal nomi${CARDS ? "" : " (yerda, xira)"}</label><input class="input" id="rChan" value="${esc(L.chan)}" placeholder="@kanal"></div>
         ${CARDS ? `<div class="mset-c"><label>Sarlavha (qizil)</label><input class="input" id="cTitle" maxlength="40" value="${esc(L.ctitle || P.name)}"></div>
         <div class="mset-c"><label>Sarlavha ostidagi yozuv</label><input class="input" id="cSub" maxlength="40" value="${esc(L.csub ?? "Size comparison")}"></div>` : `<div class="mset-c"><label>Figuralar kattaligi</label>${sel("r9Big", [[3, "Avvalgidek (mayda)"], [1.5, "Katta"], [1.2, "Juda katta (gigant)"]], M9.big)}</div>
@@ -403,6 +406,7 @@ Return only JSON: {"title":"...","items":[{"name":"...","name_en":"...","height_
         <div class="mset-c"><label>Fon musiqasi</label><select class="input" id="rMus"><option value="none">Musiqasiz</option>${L.ownMusic ? `<option value="own" ${L.music === "own" ? "selected" : ""}>🎵 O'z musiqangiz: ${esc(L.ownMusicName || "fayl")}</option>` : ""}${musics.map(x => `<option value="${x.id}" ${L.music === x.id ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select>
           <div class="row wrap" style="gap:6px;margin-top:8px"><button class="btn sm" id="rMusP">${icon("play")} Eshitish</button><button class="btn sm" id="rOwnMus">${icon("upload")} O'z musiqamni yuklash</button>${L.ownMusic ? `<button class="btn sm ghost" id="rOwnMusX">${icon("x")} O'z musiqamni olib tashlash</button>` : ""}</div></div>
         <div class="mset-c"><label>Musiqa balandligi <b id="rVolV">${L.musVol}%</b></label><input type="range" id="rVol" min="0" max="100" value="${L.musVol}"></div>
+        ${CARDS ? `<div class="mset-c"><label>Effekt ovozi balandligi <b id="rSfxV">${L.sfxVol ?? 100}%</b></label><input type="range" id="rSfx" min="0" max="200" step="5" value="${L.sfxVol ?? 100}"></div>` : ""}
         <div class="mset-c wide"><div class="row-sw"><label>Ovozli izoh (diktor nom va bo'yni aytadi)</label>${sw(L.narr, 'id="rNarr"')}</div>
           <div id="rNarrV" ${L.narr ? "" : "hidden"}><select class="input" id="rNarrSel" style="margin-top:8px">${VOICES.map(([v, l]) => `<option value="${v}" ${(L.narrVoice || "Charon") === v ? "selected" : ""}>${v} — ${esc(l)}</option>`).join("")}</select>
             ${L.narrOwn ? `<div class="row" style="gap:6px;margin-top:6px"><span class="muted">🎙 ${esc(L.narrOwn.name || "o'z ovozingiz")}</span><button class="btn sm ghost" id="rNarrOwnX">${icon("x")} Gemini ovoziga qaytish</button></div>` : ""}
@@ -445,7 +449,8 @@ Return only JSON: {"title":"...","items":[{"name":"...","name_en":"...","height_
     };
     body.oninput = e => {
       const tg = e.target;
-      if (tg.id === "sPer") { P.settings.per = +tg.value; $("#sPerV").textContent = tg.value + " s"; save(); }
+      if (tg.id === "sPer") { P.settings.per = +tg.value; if (CARDS) P.settings.pop = 0; $("#sPerV").textContent = tg.value + " s"; save(); }
+      if (tg.id === "rSfx") { L.sfxVol = +tg.value; $("#rSfxV").textContent = tg.value + "%"; save(); }
       if (tg.id === "rVol") { L.musVol = +tg.value; $("#rVolV").textContent = tg.value + "%"; if (ownAudio) ownAudio.volume = L.musVol / 100; save(); }
       if (tg.id === "rChan") { L.chan = tg.value; save(); }
       if (tg.id === "r9Htxt") { m9(P).htxt = tg.value; save(); }

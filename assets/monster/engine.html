@@ -995,7 +995,7 @@ var _mnBuild807=mnBuild;mnBuild=function(){var r=_mnBuild807.apply(this,argument
    9:16 Shorts: boshida sarlavha, keyin har qahramon alohida: tepada haqiqiy rasm (kartochka),
    o'rtada qizil ko'zli qora siluet, pastda nomi va bo'yi; qahramonlar orasida qisqa «glitch» o'tishi. */
 var _mncPlan=mnPlan,_mncFrame=mnFrame,_mncMix=mnMix;
-function mncPlan(){var L=MN.list,N=L.length,per=Math.max(2.4,Math.min(6,+MN.per||3.4)),intro=MN.ctOn===false?0.4:1.5,key='c|'+N+'|'+per+'|'+intro;
+function mncPlan(){var L=MN.list,N=L.length,pp=+(window.MN10&&MN10.pop)||0,per=pp>0?pp:Math.max(1.5,Math.min(10,+MN.per||3.4)),intro=MN.ctOn===false?0.4:Math.max(1.5,Math.min(3,N*0.18)),key='c|'+N+'|'+per+'|'+intro;
   if(MN.pl&&MN.pl.key===key)return MN.pl;var it=[];for(var i=0;i<N;i++){var s=intro+i*per;it.push({s:s,li:s+0.35,lo:s+per-0.2,pi:s+0.35,po:s+per,step:1});}
   var end=intro+N*per;MN.pl={key:key,it:it,end:end,T:end+0.5,per:per,intro:intro,cards:1};return MN.pl;}
 mnPlan=function(){return MN.mode==='cards'?mncPlan():_mncPlan.apply(this,arguments);};
@@ -1026,7 +1026,7 @@ function mncGlitch(x,W,H,u){var tmp=MN._cgl||(MN._cgl=document.createElement('ca
   x.globalCompositeOperation='lighter';x.globalAlpha=0.35*str;x.drawImage(tmp,W*0.012*str,0);x.globalAlpha=0.25*str;x.drawImage(tmp,-W*0.012*str,0);x.restore();}
 function mncFrame(x,t,W,H){x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.drawImage(mncBg(W,H),0,0);var P=mncPlan(),N=MN.list.length;if(!N)return;
   if(t<P.intro){var u=t/P.intro,fs=W*0.075;if(P.intro>0.5){mncText(x,String(MN.ctitle||MN.title||'').toUpperCase(),W/2,H*0.13,fs*0.95,'#ff2020');mncText(x,MN.csub||'Size comparison',W/2,H*0.13+fs*1.1,fs*0.8,'#fff');}
-    var sil=mnPic(0),sw=sil.width||1,sh=sil.height||1,r=Math.min(H*0.3/sh,W*0.6/sw),pul=1+0.04*Math.sin(t*14);x.save();x.translate(W/2,H*0.62);x.scale(pul,pul);x.drawImage(sil,-sw*r/2,-sh*r,sw*r,sh*r);x.restore();
+    var sk=Math.max(0.16,P.intro/Math.max(1,N)),si=Math.floor(t/sk)%N,sil=mnPic(si),sw=sil.width||1,sh=sil.height||1,r=Math.min(H*0.3/sh,W*0.6/sw),pul=1+0.04*Math.sin(t*14)+0.06*Math.max(0,1-(t%sk)/sk*3);/* boshida hamma personajlar navbat bilan almashadi */x.save();x.translate(W/2,H*0.62);x.scale(pul,pul);x.drawImage(sil,-sw*r/2,-sh*r,sw*r,sh*r);x.restore();
     if(MN.chan){x.save();x.globalAlpha=0.35;x.font='700 '+Math.round(W*0.03)+'px '+MN_FONT;x.textAlign='center';x.fillStyle='#fff';x.fillText(MN.chan,W/2,H*0.96);x.restore();}return;}
   var i=Math.min(N-1,Math.floor((t-P.intro)/P.per)),u=t-P.it[i].s;mncItem(x,i,u,W,H);
   if(MN.chan){x.save();x.globalAlpha=0.35;x.font='700 '+Math.round(W*0.03)+'px '+MN_FONT;x.textAlign='center';x.fillStyle='#fff';x.fillText(MN.chan,W/2,H*0.96);x.restore();}
@@ -1034,8 +1034,8 @@ function mncFrame(x,t,W,H){x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.drawIma
   if(t>P.end){x.fillStyle='rgba(0,0,0,'+Math.min(1,(t-P.end)/0.5)+')';x.fillRect(0,0,W,H);}}
 mnFrame=function(x,t,W,H){if(MN.mode==='cards')return mncFrame(x,t,W,H);return _mncFrame.apply(this,arguments);};
 // ovoz: musiqa (+diktor) asosiy aralashtirgichdan; har qahramon boshida qisqa «whoosh»
-mnMix=async function(info){var b=await _mncMix.apply(this,arguments);if(MN.mode!=='cards'||!b||b._cw)return b;b._cw=1;try{var P=mncPlan(),SR=b.sampleRate;
-  P.it.forEach(function(it,k){var a=Math.floor(it.s*SR),len=Math.floor(0.35*SR),R=k*977+13;for(var c=0;c<b.numberOfChannels;c++){var d=b.getChannelData(c),lp=0;for(var j=0;j<len&&a+j<d.length;j++){R=(R*1103515245+12345)&0x7fffffff;var nz=R/0x7fffffff*2-1,env=Math.sin(Math.PI*j/len),f=0.04+0.5*j/len;lp+= f*(nz-lp);d[a+j]+=lp*env*0.5;}}});}catch(e){}return b;};
+mnMix=async function(info){var b=await _mncMix.apply(this,arguments);if(MN.mode!=='cards'||!b||b._cw)return b;b._cw=1;try{var P=mncPlan(),SR=b.sampleRate,SV=MN.sfxVol==null?1:+MN.sfxVol;if(!SV)return b;
+  P.it.forEach(function(it,k){var a=Math.floor(it.s*SR),len=Math.floor(0.35*SR),R=k*977+13;for(var c=0;c<b.numberOfChannels;c++){var d=b.getChannelData(c),lp=0;for(var j=0;j<len&&a+j<d.length;j++){R=(R*1103515245+12345)&0x7fffffff;var nz=R/0x7fffffff*2-1,env=Math.sin(Math.PI*j/len),f=0.04+0.5*j/len;lp+= f*(nz-lp);d[a+j]+=lp*env*0.5*SV;}}});}catch(e){}return b;};
 
 window.mnOpen=mnOpen;
 window.monsterOnBack=function(){var m=document.getElementById('mn');if(m)m.hidden=true;document.getElementById('start').hidden=false;};
