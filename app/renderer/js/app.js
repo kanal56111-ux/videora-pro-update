@@ -75,15 +75,15 @@ const FORMATS = {
     { id: "monster", name: "Monster", img: "long-monster", go: ["topic", "monster", "creatures"], wide: true },
     { id: "stories", name: "Hikoyalar", img: "long-stories", go: ["topics", "stories"], wide: true },
     { id: "evogrp", name: "Evolyutsiya", img: "long-evo", demo: "evo", wide: true, sub: [
-      { id: "evo", name: "Evolyutsiya", img: "long-evo-c", go: ["new", "evo"] },
-      { id: "howmany", name: "How Many", img: "long-howmany", go: ["new", "howmany"] },
-      { id: "st-landmark", name: "Mashhur joylar", img: "long-cmp-landmark", go: ["new", "st-landmark"] },
-      { id: "st-lang", name: "Tillar va davlatlar", img: "long-cmp-lang", go: ["new", "st-lang"] },
-      { id: "st-games", name: "Mobil o'yinlar", img: "long-cmp-games", go: ["new", "st-games"] },
-      { id: "st-timeline", name: "Yillar bo'yicha", img: "long-cmp-timeline", go: ["new", "st-timeline"] },
-      { id: "st-death", name: "Vaqt o'tishi bilan", img: "long-cmp-death", go: ["new", "st-death"] },
-      { id: "st-animals", name: "Bo'y taqqoslash", img: "long-cmp-animals", go: ["new", "st-animals"] },
-      { id: "st-growth", name: "Har kuni o'zgarish", img: "long-cmp-growth", go: ["new", "st-growth"] }] },
+      { id: "evo", name: "Evolyutsiya", img: "evo-sub-evo", go: ["new", "evo"] },
+      { id: "howmany", name: "How Many", img: "evo-sub-howmany", go: ["new", "howmany"] },
+      { id: "st-landmark", name: "Mashhur joylar", img: "evo-sub-landmark", go: ["new", "st-landmark"] },
+      { id: "st-lang", name: "Tillar va davlatlar", img: "evo-sub-lang", go: ["new", "st-lang"] },
+      { id: "st-games", name: "Mobil o'yinlar", img: "evo-sub-games", go: ["new", "st-games"] },
+      { id: "st-timeline", name: "Yillar bo'yicha", img: "evo-sub-timeline", go: ["new", "st-timeline"] },
+      { id: "st-death", name: "Vaqt o'tishi bilan", img: "evo-sub-death", go: ["new", "st-death"] },
+      { id: "st-animals", name: "Bo'y taqqoslash", img: "evo-sub-animals", go: ["new", "st-animals"] },
+      { id: "st-growth", name: "Har kuni o'zgarish", img: "evo-sub-growth", go: ["new", "st-growth"] }] },
     { id: "vs", name: "Tiles Hop VS", img: "long-vs", go: ["new", "vs"], wide: true }
   ] },
   shorts: { title: "Shorts videolar", ratio: "9:16", size: "9:16 · 1080 × 1920", ic: "phone", items: [
@@ -109,7 +109,7 @@ function formatPage(kind = "long", group = null) {
       <div class="nf-foot"><b>${esc(x.name)}</b><button class="nf-demo" data-demo="${x.id}">${icon("play")} Namuna</button></div></div>`;
   view.innerHTML = `<div class="page pro ${kind}">
     <div class="pro-head"><button class="back-sq" ${G ? "data-grpback" : 'data-go="home"'}>${icon("arrowL")}</button><span class="vbar"></span><h1>${F.title}</h1><span class="chip big">${icon(F.ic)} ${F.size}</span></div>
-    <div class="nf-wrap"><div class="nf-grid ${kind}">${F.items.map(card).join("")}</div>
+    <div class="nf-wrap"><div class="nf-grid ${kind}${G ? " grp" : ""}">${F.items.map(card).join("")}</div>
       ${F.feat ? `<div class="nf-feat"><button class="nf-feat-art" data-feat="1"><img src="${UI(F.feat.img)}" alt=""></button><b>${esc(F.feat.name)}</b><button class="btn gold" data-feat="1">${icon("plus")} Loyiha yaratish</button></div>` : ""}</div>
   </div>`;
   const open = id => {

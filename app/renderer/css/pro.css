@@ -459,3 +459,7 @@ html.mobile .topbar .brand img { height: 40px; }
 @media (max-width: 860px) { #eRows.pos .evo-row, .evo-head.pos { grid-template-columns: 20px minmax(0, 1fr) 54px 64px minmax(0, 1fr) 28px 28px; } }
 .evo-ics.wide .evo-pic { aspect-ratio: 16 / 10; }
 .evo-ics.wide .evo-pic img { object-fit: cover; }
+.nf-grid.grp .nf-card { grid-column: span 3; }
+.nf-grid.grp .nf-art img, .nf-grid.grp .nf-card.wide .nf-art img { aspect-ratio: 23 / 10; }
+@media (max-width: 860px) { .nf-grid.grp .nf-card { grid-column: span 2; } }
+.topic-grid .tpl-meta { display: none; }   /* nomi rasmning o'zida yozilgan */
