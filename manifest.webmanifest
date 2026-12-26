@@ -1,0 +1,35 @@
+{
+ "name": "Videora Pro",
+ "short_name": "Videora Pro",
+ "description": "Video yaratish studiyasi",
+ "id": "/videora-pro-update/",
+ "start_url": "/videora-pro-update/index.html",
+ "scope": "/videora-pro-update/",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#131021",
+ "theme_color": "#131021",
+ "icons": [
+  {
+   "src": "/videora-pro-update/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "/videora-pro-update/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "/videora-pro-update/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "/videora-pro-update/apple-touch-icon.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  }
+ ]
+}
