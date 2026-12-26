@@ -10,6 +10,7 @@ import { newClipProject, openClip } from "./clip/flow.js";
 import { newTilesProject, openTiles } from "./tiles/flow.js";
 import { newEvoProject, newHowManyProject, newStyleProject, openEvo, STY } from "./evo/flow.js";
 import { newVsProject, openVs } from "./vs/flow.js";
+import { newHeadsProject, openHeads } from "./heads/flow.js";
 import { loadKit } from "./quiz/oldkit.js";
 import { analyticsPage, uploadPage, lessonsPage } from "./youtube.js";
 
@@ -84,7 +85,8 @@ const FORMATS = {
       { id: "st-death", name: "Vaqt o'tishi bilan", img: "evo-sub-death", go: ["new", "st-death"] },
       { id: "st-animals", name: "Bo'y taqqoslash", img: "evo-sub-animals", go: ["new", "st-animals"] },
       { id: "st-growth", name: "Har kuni o'zgarish", img: "evo-sub-growth", go: ["new", "st-growth"] }] },
-    { id: "vs", name: "Tiles Hop VS", img: "long-vs", go: ["new", "vs"], wide: true }
+    { id: "vs", name: "Tiles Hop VS", img: "long-vs", go: ["new", "vs"], wide: true },
+    { id: "heads", name: "Noto'g'ri boshlar", img: "long-heads", go: ["new", "heads"], wide: true }
   ] },
   shorts: { title: "Shorts videolar", ratio: "9:16", size: "9:16 · 1080 × 1920", ic: "phone", items: [
     { id: "quiz", name: "Quiz", img: "sh-quiz", go: ["topics", "quiz"] },
@@ -132,8 +134,8 @@ function formatPage(kind = "long", group = null) {
 }
 async function newProject(kind) {
   try {
-    const p = kind === "clip" ? newClipProject() : kind === "tiles" ? newTilesProject() : kind === "evo" ? newEvoProject() : kind === "howmany" ? newHowManyProject() : /^st-/.test(kind) && STY[kind.slice(3)] ? newStyleProject(kind.slice(3)) : kind === "vs" ? newVsProject() : null; if (!p) return;
-    if (!["evo", "vs", "howmany"].includes(kind) && !/^st-/.test(kind)) p.settings.lang = app.settings.lastLang || "uz";
+    const p = kind === "clip" ? newClipProject() : kind === "tiles" ? newTilesProject() : kind === "heads" ? newHeadsProject() : kind === "evo" ? newEvoProject() : kind === "howmany" ? newHowManyProject() : /^st-/.test(kind) && STY[kind.slice(3)] ? newStyleProject(kind.slice(3)) : kind === "vs" ? newVsProject() : null; if (!p) return;
+    if (!["evo", "vs", "howmany", "heads"].includes(kind) && !/^st-/.test(kind)) p.settings.lang = app.settings.lastLang || "uz";
     await turon.projects.save(p); openProject(p.id, p);
   } catch (e) { toast(errorText(e), true); }
 }
@@ -257,7 +259,7 @@ async function renderProjectCards(box, limit) {
   box.innerHTML = list.map(p => {
     const x = topicOf(p.template, p.topic);
     return `<div class="proj${sel ? " selecting" : ""}${sel?.has(p.id) ? " picked" : ""}" data-pid="${p.id}">${sel ? `<span class="proj-check">${sel.has(p.id) ? icon("check") : ""}</span>` : ""}<button class="proj-cover" data-open="${p.id}" style="background-image:url('${p.cover || cover(x?.cover || "template-quiz")}')"></button>
-      <div class="proj-body"><div><b>${esc(p.name)}</b><small>${esc(x?.name || (p.template === "ready" ? "Tayyor loyiha" : p.template === "custom" ? "Mening shablonim" : p.template === "montaj" ? "Tayyor montaj" : p.template === "clip" ? "Shorts qirqish" : p.template === "tiles" ? "Tiles Hop" : p.template === "vs" ? "Tiles Hop VS" : p.topic === "evo" ? "Evolyutsiya" : p.topic === "howmany" ? "How Many" : /^st-/.test(p.topic || "") && STY[p.topic.slice(3)] ? STY[p.topic.slice(3)].label : p.template === "comparison" ? "Comparison" : ""))} · ${STEP[p.step] || ""} · ${ago(p.updated)}</small></div>
+      <div class="proj-body"><div><b>${esc(p.name)}</b><small>${esc(x?.name || (p.template === "ready" ? "Tayyor loyiha" : p.template === "custom" ? "Mening shablonim" : p.template === "montaj" ? "Tayyor montaj" : p.template === "clip" ? "Shorts qirqish" : p.template === "tiles" ? "Tiles Hop" : p.template === "vs" ? "Tiles Hop VS" : p.template === "heads" ? "Noto'g'ri boshlar" : p.topic === "evo" ? "Evolyutsiya" : p.topic === "howmany" ? "How Many" : /^st-/.test(p.topic || "") && STY[p.topic.slice(3)] ? STY[p.topic.slice(3)].label : p.template === "comparison" ? "Comparison" : ""))} · ${STEP[p.step] || ""} · ${ago(p.updated)}</small></div>
       <button class="icon-btn sm" data-del="${p.id}" title="${t("O'chirish")}">${icon("trash")}</button></div></div>`;
   }).join("");
   box.onclick = async e => {
@@ -297,7 +299,7 @@ async function openProject(id, preloaded) {
   try {
     const p = preloaded || await turon.projects.load(id);
     document.body.classList.add("studio-mode");
-    app.cleanup = (p.kind === "story" ? openStory : p.kind === "monster" ? openMonster : p.kind === "montaj" ? openMontaj : p.kind === "clip" ? openClip : p.kind === "tiles" ? openTiles : p.kind === "evo" ? openEvo : p.kind === "vs" ? openVs : openQuiz)(view, p, { settings: () => app.settings, saveSettings: async patch => { app.settings = await turon.settings.set(patch); }, exit: () => navigate("home") });
+    app.cleanup = (p.kind === "story" ? openStory : p.kind === "monster" ? openMonster : p.kind === "montaj" ? openMontaj : p.kind === "clip" ? openClip : p.kind === "tiles" ? openTiles : p.kind === "heads" ? openHeads : p.kind === "evo" ? openEvo : p.kind === "vs" ? openVs : openQuiz)(view, p, { settings: () => app.settings, saveSettings: async patch => { app.settings = await turon.settings.set(patch); }, exit: () => navigate("home") });
   } catch (e) { toast(errorText(e), true); navigate("projects"); }
 }
 

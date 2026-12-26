@@ -6,6 +6,7 @@ import { t } from "../i18n.js";
 import { exportVideo } from "../quiz/export.js";
 import { loadBuffer, wavFrom } from "../quiz/audio.js";
 import { loadKit, items as kitItems, musicBuffer } from "../quiz/oldkit.js";
+import { memesFor, openMemeLib } from "../memes.js";
 import { THEMES, beatsOf, planOf, drawScene } from "../tiles/flow.js";
 
 const THK = ["neon", "ocean", "sunset", ...Object.keys(THEMES).filter(k => !["neon", "ocean", "sunset"].includes(k))];
@@ -68,7 +69,7 @@ function keyed(src, w, h) {
 }
 // mem jadvali: har ~N soniyada bitta mem, tasodifiy joyda
 export function memePlan(P, T, durs) {
-  const out = [], n = P.memes.length; if (!n) return out;
+  const out = [], n = durs.length; if (!n) return out;
   let r = P.id.length * 131 + 17; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
   let tt = 1.2, k = 0; const every = Math.max(3, +P.memeEvery || 7);
   while (tt < T - OUTRO) { const i = k++ % n, d = Math.min(5, durs[i] || 3); out.push({ i, t0: tt, d, x: 0.08 + rnd() * 0.84, y: 0.3 + rnd() * 0.5, s: 0.34 + rnd() * 0.12 }); tt += d + every * (0.6 + rnd() * 0.8); }
@@ -132,7 +133,7 @@ export async function drawVs(x, W, H, tt, S, exp) {
     const cl = S.mclips[m.i]; const src = await get(cl, l); if (!src) continue;
     const [w, h] = dims(src); if (!w) continue;
     const pop = back(l / 0.25) * Math.min(1, (m.d - l) / 0.2), mh = H * m.s * pop, mw = mh * w / h;
-    const key = P.memes[m.i]?.key !== false, im = key ? keyed(src, Math.min(mw, 480), Math.min(mh, 480 * h / w)) : src;
+    const key = (S.ML || P.memes)[m.i]?.key !== false, im = key ? keyed(src, Math.min(mw, 480), Math.min(mh, 480 * h / w)) : src;
     x.drawImage(im, m.x * W - mw / 2, Math.min(H - mh, m.y * H - mh / 2), mw, mh);
   }
   // K.O. va qoraga o'tish
@@ -176,7 +177,7 @@ export function openVs(view, P, ctx) {
   $("#vBack").onclick = async () => { await turon.projects.save(P); ctx.exit(); };
   $("#vName").oninput = e => { P.name = e.target.value || "Tiles Hop VS"; save(); };
   const body = $("#vBody");
-  const S = { P, imgs: [], clips: [], bufs: [], tiles: [], beats: [], mclips: [], mbufs: [], memes: [], col: document.createElement("canvas"),
+  const S = { P, imgs: [], clips: [], bufs: [], tiles: [], beats: [], mclips: [], mbufs: [], memes: [], ML: [], col: document.createElement("canvas"),
     pulse(i, l) { const b = this.beats[i] || []; let lo = 0, hi = b.length - 1, best = 9; while (lo <= hi) { const m = (lo + hi) >> 1; if (b[m] <= l) { best = l - b[m]; lo = m + 1; } else hi = m - 1; } return Math.max(0, 1 - best / 0.25); } };
   let ac = null, src = null, t0 = 0, playing = false, raf = 0, alive = true, tNow = 0, mixed = null, busy = false;
   const T = () => vsPlan(P).T;
@@ -190,9 +191,10 @@ export function openVs(view, P, ctx) {
     S.bufs = await Promise.all(P.items.map(songBuf));
     S.beats = S.bufs.map((b, i) => b ? beatsOf(b, Math.min(P.items[i].start || 0, Math.max(0, b.duration - 3)), Math.min(R, b.duration - (P.items[i].start || 0)), P.sens) : Array.from({ length: R * 2 }, (_, k) => 0.5 + k * 0.5));
     S.tiles = S.beats.map((b, i) => planOf(b, P.id.length * 97 + i * 31));
-    S.mclips.forEach(c => c?.v.removeAttribute("src")); S.mclips = P.memes.map(m => new Clip(m.url));
+    S.ML = await memesFor(P);
+    S.mclips.forEach(c => c?.v.removeAttribute("src")); S.mclips = S.ML.map(m => new Clip(m.url));
     await Promise.all(S.mclips.map(c => c.ready));
-    S.mbufs = await Promise.all(P.memes.map(m => loadBuffer(m.url).catch(() => null)));
+    S.mbufs = await Promise.all(S.ML.map(m => loadBuffer(m.url).catch(() => null)));
     S.memes = memePlan(P, T(), S.mclips.map(c => c.dur));
     mixed = null;
   }
@@ -211,7 +213,9 @@ export function openVs(view, P, ctx) {
       <aside class="box stack clip-side">
         <div class="field"><label>Har raund</label><div class="seg full" id="vRound">${[20, 30, 45, 60].map(n => `<button data-v="${n}" class="${R === n ? "on" : ""}">${n} s</button>`).join("")}</div></div>
         <div class="field"><label>Zarbalar</label><div class="seg full" id="vSens">${[[0.7, "Kam"], [1, "O'rtacha"], [1.4, "Ko'p"]].map(([v, l]) => `<button data-v="${v}" class="${+P.sens === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
-        <div class="field"><label>Mem kliplar <em>${P.memes.length}</em></label>
+        <div class="field"><label>Mem kliplar <em>${S.ML.length}</em></label>
+          <div class="seg full" id="vLib"><button data-v="1" class="${P.useLib !== false ? "on" : ""}">Mem bazasi</button><button data-v="0" class="${P.useLib === false ? "on" : ""}">Faqat shu loyiha</button></div>
+          <button class="btn" id="vLibOpen">${icon("folder")} Mem bazasini ochish</button>
           <div class="stack" style="gap:4px">${P.memes.map((m, k) => `<div class="row" style="gap:6px"><span class="grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px">${esc(m.name)}</span>
             <button class="btn sm${m.key !== false ? " gold" : " ghost"}" data-key="${k}" title="Yashil fonni olib tashlash">Yashil fon</button><button class="btn sm ghost" data-mdel="${k}">×</button></div>`).join("")}</div>
           <button class="btn" id="vMemes">${icon("plus")} Mem klip qo'shish</button></div>
@@ -253,6 +257,8 @@ export function openVs(view, P, ctx) {
       if (d("own") != null) { const [f] = await turon.media.import(P.id, "audio", false); if (f) { Object.assign(P.items[+d("own")], { song: f.url, songName: f.name, kitSong: "", start: 0 }); save(); await refresh(); } return; }
       if (d("clip") != null) { const [f] = await turon.media.import(P.id, "video", false); if (f) { P.items[+d("clip")].clip = f.url; save(); await refresh(); } return; }
       if (d("unclip") != null) { P.items[+d("unclip")].clip = null; save(); return refresh(); }
+      const lb = tg.closest("#vLib button"); if (lb) { P.useLib = lb.dataset.v === "1"; save(); return refresh(); }
+      if (tg.closest("#vLibOpen")) { stop(); return openMemeLib(refresh); }
       if (d("key") != null) { const m = P.memes[+d("key")]; m.key = m.key === false; save(); return ui(); }
       if (d("mdel") != null) { P.memes.splice(+d("mdel"), 1); save(); return refresh(); }
       if (tg.closest("#vMemes")) { const fs = await turon.media.import(P.id, "video", true); if (fs?.length) { P.memes.push(...fs.map(f => ({ url: f.url, name: f.name, key: true }))); save(); await refresh(); } return; }
