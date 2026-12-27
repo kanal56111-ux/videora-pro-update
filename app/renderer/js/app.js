@@ -73,9 +73,9 @@ const FORMATS = {
     { id: "quiz", name: "Quiz", img: "long-quiz", go: ["topics", "quiz"] },
     { id: "stickman", name: "Stickman", img: "long-stickman", go: ["topics", "stickman"] },
     { id: "comparison", name: "Comparison", img: "long-comparison", go: ["topics", "comparison"] },
-    { id: "monster", name: "Monster", img: "long-monster", go: ["topic", "monster", "creatures"], wide: true },
-    { id: "stories", name: "Hikoyalar", img: "long-stories", go: ["topics", "stories"], wide: true },
-    { id: "evogrp", name: "Evolyutsiya", img: "long-evo", demo: "evo", wide: true, sub: [
+    { id: "monster", name: "Monster", img: "long-monster", go: ["topic", "monster", "creatures"] },
+    { id: "stories", name: "Hikoyalar", img: "long-stories", go: ["topics", "stories"] },
+    { id: "evogrp", name: "Evolyutsiya", img: "long-evo", demo: "evo", sub: [
       { id: "evo", name: "Evolyutsiya", img: "evo-sub-evo", go: ["new", "evo"] },
       { id: "howmany", name: "How Many", img: "evo-sub-howmany", go: ["new", "howmany"] },
       { id: "st-landmark", name: "Mashhur joylar", img: "evo-sub-landmark", go: ["new", "st-landmark"] },
@@ -85,8 +85,8 @@ const FORMATS = {
       { id: "st-death", name: "Vaqt o'tishi bilan", img: "evo-sub-death", go: ["new", "st-death"] },
       { id: "st-animals", name: "Bo'y taqqoslash", img: "evo-sub-animals", go: ["new", "st-animals"] },
       { id: "st-growth", name: "Har kuni o'zgarish", img: "evo-sub-growth", go: ["new", "st-growth"] }] },
-    { id: "vs", name: "Tiles Hop VS", img: "long-vs", go: ["new", "vs"], wide: true },
-    { id: "heads", name: "Noto'g'ri boshlar", img: "long-heads", go: ["new", "heads"], wide: true }
+    { id: "vs", name: "Tiles Hop VS", img: "long-vs", go: ["new", "vs"] },
+    { id: "heads", name: "Noto'g'ri boshlar", img: "long-heads", go: ["new", "heads"] }
   ] },
   shorts: { title: "Shorts videolar", ratio: "9:16", size: "9:16 · 1080 × 1920", ic: "phone", items: [
     { id: "quiz", name: "Quiz", img: "sh-quiz", go: ["topics", "quiz"] },
