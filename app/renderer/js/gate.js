@@ -3,7 +3,7 @@
 // admin «Videora Pro kalit beruvchi» dasturida "VIDEORAPRO1:<ID>" ni P-256 (ECDSA, SHA-256) bilan imzolaydi → kalit "VPK-…". Dastur faqat OCHIQ kalit bilan
 // tekshiradi; maxfiy imzo kaliti faqat adminlar dasturida (parol bilan qulflangan). Kalitsiz dastur ochilmaydi.
 const ADMIN = "videora_admin";   // kalit beradigan admin (Telegram)
-const LICENSE = { pub: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAELMiN0ppC63Ah66y+6vT2YP+fBzluuO0+ebfCwIgt4Xwop8LGHza+xb/+P88Z0M/xYFWE+7B4FBXkNDHFtcevgw==", prefix: "VPK-", message: "VIDEORAPRO1:" };
+const LICENSE = { pubs: ["MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAELMiN0ppC63Ah66y+6vT2YP+fBzluuO0+ebfCwIgt4Xwop8LGHza+xb/+P88Z0M/xYFWE+7B4FBXkNDHFtcevgw==", "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEYgBLldLbabs4OAuIvnouvUIx78AA8usrq1NtXVrEZT5pEGgjvcZ1zwHDoQm3aRS59hh8UjU/9ul9DbSMUA1bEg=="], prefix: "VPK-", message: "VIDEORAPRO1:" };
 const KEY = "videora-pro-gate";
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 const store = patch => { const v = Object.assign(load(), patch); try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} mirror(v); return v; };
@@ -39,15 +39,19 @@ async function deviceId() {
 const shown = id => id.match(/.{1,4}/g).join("-");
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 export async function verify(key, id) {
-  if (!LICENSE.pub) return false;
+  if (!LICENSE.pubs?.length) return false;
   try {
     // butun xabar qo'yilgan bo'lsa ham ("Videora Pro kalitingiz: VPK-…") — ichidan kalitning o'zini olamiz
     const m = /VPK-?([A-Za-z0-9_-]{86})(?![A-Za-z0-9_-])/i.exec(String(key));   // imzo = 64 bayt = aniq 86 belgi
     let raw = (m ? m[0] : String(key).trim()).replace(/\s+/g, "").replace(new RegExp("^" + LICENSE.prefix.replace("-", "-?"), "i"), "").replace(/-/g, "+").replace(/_/g, "/");
     while (raw.length % 4) raw += "=";
     const sig = b64(raw); if (sig.length !== 64) return false;
-    const pub = await crypto.subtle.importKey("spki", b64(LICENSE.pub), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
-    return await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, pub, sig, new TextEncoder().encode(LICENSE.message + id));
+    // ikkita ochiq kalit: birinchi (eski) kalit beruvchi va 2026-12-29 dagi yangi kalit beruvchi — ikkalasining kalitlari ham ishlaydi
+    for (const pk of LICENSE.pubs) {
+      const pub = await crypto.subtle.importKey("spki", b64(pk), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+      if (await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, pub, sig, new TextEncoder().encode(LICENSE.message + id))) return true;
+    }
+    return false;
   } catch { return false; }
 }
 const el = (tag, props = {}, ...kids) => {
